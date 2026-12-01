@@ -175,12 +175,12 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('radiation_sum', 'zone.atmosphere.weather', U.W_m2)
+    @Model.is_required('radiation_sum', 'zone.atmosphere.weather', U.Wh_m2)
     def rad(self) -> Requirement:
         r"""
         RQ - from model with id ``'zone.atmosphere.weather'``
 
-        :math:`a_{\textrm{rad},k}\ [\frac{W}{m^2}]`
+        :math:`a_{\textrm{rad},k}\ [\frac{Wh}{m^2}]`
 
         :return: daily radiation sum 
         :rtype: Requirement

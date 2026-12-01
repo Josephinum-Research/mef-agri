@@ -149,6 +149,7 @@ class Model(object):
         self._requ:dict = {}  # dict containing the required quantities from other models in the model tree
         self._cs:list = []  # list containing method names which represent conditions
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
+        self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
 
         kwas = list(kwargs.keys())
         # case 1: only `model_name` is specified by the user/developer in the
@@ -327,6 +328,18 @@ class Model(object):
         :rtype: list
         """
         return self._cs
+
+    @property
+    def child_model_groups(self) -> dict:
+        """
+        A group of child models can be defined with the 
+        :func:`Model.is_child_model` decorator when providing a value for the 
+        keyword ``group``.
+
+        :return: dictionary containing grouped child models (i.e. values are arrays containig the names of the child-models)
+        :rtype: dict
+        """
+        return self._cgrps
     
     ############################################################################
     # class-private Methods
@@ -452,18 +465,22 @@ class Model(object):
         return decorator
         
     @staticmethod
-    def is_child_model(child_class):
+    def is_child_model(child_class, group:str=None, position:int=None):
         """
         Add another model (class which inherits from :class:`Model`) as 
         child-model. The provided ``child_class`` will be initialized in the 
-        decorator and inserted into the model-tree (:func:`model_tree` property) 
+        decorator and inserted into the model-tree (:func:`odel_tree` property) 
         appropriately (see 
         :func:`mef_agri.models.tree.ModelTree.extend_model_tree` and 
         :func:`mef_agri.models.tree.ModelTree.add_model_reference`)
 
         :param child_class: class which represents the child model
         :type child_class: :class:`mef_agri.models.base.Model`
+        :param group: add the child-model to a group of childs with same type
+        :type group: str | None
+
         """
+        # TODO implement `group` and `position` arguments
         def decorator_is_child_model(func):
             @functools.wraps(func)
             def wrapper(parent_obj):
@@ -497,6 +514,7 @@ class Model(object):
         :param unit: required unit of the quantity
         :type unit: str
         """
+        # TODO change and extend arguments, such that ModelTree.find_model can be used
         def decorator_requ(func):
             @functools.wraps(func)
             def wrapper(obj):

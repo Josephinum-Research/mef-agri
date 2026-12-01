@@ -20,6 +20,11 @@ class __UNITS__:
     recommended to use/import ``Units`` from this module - being an instance of 
     this class - which holds the initialized properties.
     """
+    class ConversionError(Exception):
+        def __init__(self, u_source:str, u_target:str):
+            msg = 'Conversion not possible (or not implemented) for the '
+            msg += 'provided units {} => {}!'.format(u_source, u_target)
+            super().__init__(msg)
 
     @property
     def boolean(self) -> str:
@@ -248,7 +253,7 @@ class __UNITS__:
     @property
     def Wh_m2(self) -> str:
         r"""
-        :return: Watt-hours per square meter :math:`\frac{W}{m^2}`
+        :return: Watt-hours per square meter :math:`\frac{Wh}{m^2}`
         :rtype: str
         """
         return '[ ( Wh ) / ( m2 ) ]'
@@ -573,9 +578,7 @@ class __UNITS__:
             return value * 100.0
         # CONVERSION NOT POSSIBLE
         else:
-            msg = 'Conversion not possible (or not implemented) for the '
-            msg += 'provided units {} => {}!'.format(u_source, u_target)
-            raise ValueError(msg)
+            raise self.ConversionError(u_source, u_target)
         
 # initialization of __UNITS__ class such that properties are available
 Units = __UNITS__()

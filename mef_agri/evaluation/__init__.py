@@ -3,8 +3,6 @@ from pandas import DataFrame
 from inspect import isclass
 from copy import deepcopy
 
-from .interfaces.tasks import TaskInterface
-
 
 class EvalSetup(object):
     def __init__(self, edb, prj_dt, data_intfs, task_intfs):
@@ -128,6 +126,7 @@ class EvalSetup(object):
         from .zoning.utils import compute_zone_values
         from ..farming.tasks.sowing import Sowing
         from ..farming.tasks.harvest import Harvest
+        from .interfaces.tasks import TaskInterface
 
         tasks = self._prj.get_tasks(
             self._field, self._zoning.valid_from, self._zoning.valid_until

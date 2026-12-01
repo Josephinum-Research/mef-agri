@@ -5,6 +5,9 @@ from .fertilization.model_jr import Mineral_N_Fertilization
 
 
 class Management(Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     @Model.is_child_model(Sowing)
     def sowing(self) -> Sowing:
         """
