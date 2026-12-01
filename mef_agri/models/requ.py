@@ -27,10 +27,18 @@ class Requirement(object):
     :param required_unit: unit of quantity which is required by the requesting model, defaults to None (see :class:`mef_agri.models.utils.__UNITS__`)
     :type required_unit: str, optional
     """
+    class EvalMultipleValues:
+        MEAN = 0
+        MEDIAN = 1
+        SUM = 2
+        MAX = 3
+        MIN = 4
+
     def __init__(
             self, qname:str, qmodel_id:str, requesting_model, 
             required_unit:str=None
         ) -> None:
+        # TODO adjust class to changes in is_required-decorator of model-base
         from .base import Model
 
         self._qname:str = qname

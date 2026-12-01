@@ -150,6 +150,7 @@ class Model(object):
         self._cs:list = []  # list containing method names which represent conditions
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
         self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
+        self._cgixs:dict = {}
 
         kwas = list(kwargs.keys())
         # case 1: only `model_name` is specified by the user/developer in the
@@ -465,22 +466,27 @@ class Model(object):
         return decorator
         
     @staticmethod
-    def is_child_model(child_class, group:str=None, position:int=None):
+    def is_child_model(child_class, group:str=None, group_pos:int=None):
         """
         Add another model (class which inherits from :class:`Model`) as 
-        child-model. The provided ``child_class`` will be initialized in the 
-        decorator and inserted into the model-tree (:func:`odel_tree` property) 
-        appropriately (see 
-        :func:`mef_agri.models.tree.ModelTree.extend_model_tree` and 
+        child-model. 
+        The provided ``child_class`` will be initialized in the decorator and 
+        inserted into the model-tree (:func:`odel_tree` property) appropriately 
+        (see :func:`mef_agri.models.tree.ModelTree.extend_model_tree` and 
         :func:`mef_agri.models.tree.ModelTree.add_model_reference`)
+        If ``group`` is provided, it will be added to the corresponding group of 
+        models in :func:`Model.child_model_groups` (i.e. an array with the 
+        child models at position ``group_pos``).
+        ``group_pos`` must no necessarily provided - if not, the corresponding 
+        child-model will be appended to the end of the group.
 
         :param child_class: class which represents the child model
         :type child_class: :class:`mef_agri.models.base.Model`
-        :param group: add the child-model to a group of childs with same type
-        :type group: str | None
-
+        :param group: add the child-model to a group of childs with same type, defaults to None
+        :type group: str | None, optional
+        :param group_pos: position/index within the group, defaults to None
+        :type group_pos: int | None, optional
         """
-        # TODO implement `group` and `position` arguments
         def decorator_is_child_model(func):
             @functools.wraps(func)
             def wrapper(parent_obj):
@@ -494,11 +500,39 @@ class Model(object):
                 )
                 parent_obj.model_tree.add_model_reference(child_obj)
                 setattr(parent_obj, func.__name__, child_obj)
+
+                if group is None:
+                    return
+                if not group in parent_obj._cgrps.keys():
+                    parent_obj._cgrps[group] = [func.__name__,]
+                    parent_obj._cgixs[group] = [group_pos,]
+                    return
+
+                cgrp:list = parent_obj._cgrps[group]
+                cgix:list = parent_obj._cgixs[group]
+                if group_pos is None:
+                    cgrp.append(func.__name__)
+                    cgix.append(group_pos)
+                else:
+                    for ix in range(len(cgix)):
+                        if (group_pos < cgix[ix]) or (cgix[ix] is None):
+                            cgrp = cgrp[:ix] + [func.__name__,] + cgrp[ix:]
+                            cgix = cgix[:ix] + [group_pos,] + cgix[ix:]
+                            break
+                parent_obj._cgrps[group] = cgrp
+                parent_obj._cgixs[group] = cgix
             return wrapper        
         return decorator_is_child_model
 
     @staticmethod
-    def is_required(qname:str, model_id:str, unit:str):
+    def is_required(
+            qname:str, 
+            unit:str, 
+            model_id:str|None=None, 
+            model_hints:str|list[str]|None=None,
+            constraint:int|None=None,
+            eval_method:int|None=None
+        ):
         """
         Decorator to add required quantities which are part of another model in 
         the model-tree.
@@ -509,12 +543,12 @@ class Model(object):
 
         :param qname: name of the required quantity in the corresponding model of the model-tree
         :type qname: str
-        :param model_id: id of the model which contains the required quantity
-        :type model_id: str
         :param unit: required unit of the quantity
         :type unit: str
+        :param model_id: id of the model which contains the required quantity, defaults to None
+        :type model_id: str | None, optional
         """
-        # TODO change and extend arguments, such that ModelTree.find_model can be used
+        # TODO integrate new arguments appropriately
         def decorator_requ(func):
             @functools.wraps(func)
             def wrapper(obj):
