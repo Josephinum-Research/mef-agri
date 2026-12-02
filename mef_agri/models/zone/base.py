@@ -9,19 +9,14 @@ class Zone(Model):
     Base class for zones.
     The zone model represents the top-level-model in a model-tree
     """
-    def __init__(self) -> None:
-        super().__init__(model_name='zone')
+    def __init__(self, model_name:str|None=None) -> None:
+        if model_name is None:
+            model_name = 'zone'
+        super().__init__(model_name=model_name)
 
-        self._gcs:np.ndarray = None
         self._lat:float = None
         self._height:float = None
         self._cropr:CropRotation = CropRotation(self)
-
-        # logging
-        self._log = ''
-
-        # flag if crop is present/sown/planted
-        self._crop:bool = False
 
     @property
     def crop_rotation(self):
@@ -30,18 +25,6 @@ class Zone(Model):
         :rtype: mef_agri.models.crop_rotation.CropRotation
         """
         return self._cropr
-    
-    @property
-    def gcs(self) -> np.ndarray:
-        """
-        :return: geo-coordinates of elements from which zone is composed of (e.g. squares/pixels)
-        :rtype: numpy.ndarray
-        """
-        return self._gcs
-    
-    @gcs.setter
-    def gcs(self, values:np.ndarray):
-        self._gcs = values
     
     @property
     def latitude(self) -> float:
@@ -69,4 +52,3 @@ class Zone(Model):
 
     def update(self, epoch):
         super().update(epoch)
-        self._cropr.update(epoch)

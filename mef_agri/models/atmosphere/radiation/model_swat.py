@@ -114,10 +114,12 @@ class Radiation_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('radiation_sum', 'zone.atmosphere.weather', U.MJ_m2xday)
+    @Model.is_required(
+        'radiation_sum', U.MJ_m2xday, model_hints='weather', unique=True
+    )
     def radiation(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        required quantity
 
         :math:`a_{\textrm{rad},k}\ [\frac{MJ}{m^2\cdot day}]`
 
@@ -125,10 +127,12 @@ class Radiation_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('vapor_pressure', 'zone.atmosphere.weather', U.kPa)
+    @Model.is_required(
+        'vapor_pressure', U.kPa, model_hints='weather', unique=True
+    )
     def vapor_pressure(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        required quantity
 
         :math:`a_{\textrm{vpr},k}\ [kPa]`
 
@@ -136,10 +140,12 @@ class Radiation_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_mean', 'zone.atmosphere.weather', U.degK)
+    @Model.is_required(
+        'temperature_mean', U.degK, model_hints='weather', unique=True
+    )
     def temperature(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        required quantity
 
         :math:`a_{\textrm{temp},k}\ [^\circ K]`
 
@@ -147,10 +153,12 @@ class Radiation_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('daylength', 'zone.atmosphere.daylength', U.h)
+    @Model.is_required(
+        'daylength', U.h, model_hints='daylength', unique=True
+    )
     def daylength(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.daylength'``
+        required quantity
 
         :math:`a_{\textrm{dl},k}`
 
@@ -158,10 +166,12 @@ class Radiation_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('solar_declination', 'zone.atmosphere.daylength', U.rad)
+    @Model.is_required(
+        'solar_declination', U.rad, model_hints='daylength', unique=True
+    )
     def solar_declination(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.daylength'``
+        required quantity
 
         :math:`a_{\textrm{sd},k}\ [rad]`
 
@@ -169,10 +179,12 @@ class Radiation_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('albedo', 'zone.soil.surface', U.frac)
+    @Model.is_required(
+        'albedo', U.frac, model_hints=['soil', 'surface'], unique=True
+    )
     def albedo(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface'``
+        required quantity
 
         :math:`s_{\textrm{alb},s,k}\ [\ ]`
 

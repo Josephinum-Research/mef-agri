@@ -504,8 +504,15 @@ class ModelTree(object):
         for model_name in relpath.split('.')[1:]:
             if model_name == '__parent__':
                 mid = self._tree[mid]['parent_id']
+                if mid is None:
+                    msg = 'Too much parents with respect to the model-tree!'
+                    raise ValueError(msg)
             else:
                 mid += '.' + model_name
+        if not (mid in self.tree_dict.keys()):
+            msg = 'Derived model-id from relative path is not present in the '
+            msg += 'model-tree!'
+            raise ValueError(msg)
         return mid
 
     def _get_model_check_qname(self, qname:str, model_id:str):
@@ -698,6 +705,22 @@ class ModelTree(object):
         for mdl in mdls:
             for cname in mdl._cs:
                 getattr(mdl, cname)()
+
+    def check_requirements(self, ignore_connected:bool=False):
+        from .base import Model
+        from .requ import Requirement
+
+        def loop_tree(tree:ModelTree):
+            for node in tree.tree_dict.values():
+                mdl:Model = node['ref']
+                for rname in mdl.requirements:
+                    requ:Requirement = getattr(mdl, rname)
+                    requ.check()
+
+        loop_tree(self)
+        if not ignore_connected:
+            for tree in self._conn.values():
+                loop_tree(tree)
 
     def connnect(self, tree) -> None:
         """

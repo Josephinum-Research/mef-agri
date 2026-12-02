@@ -273,8 +273,10 @@ class Crop_Simple(Model):
         }
     }
 
-    def __init__(self):
-        super().__init__(model_name='crop')
+    def __init__(self, model_name:str|None=None):
+        if model_name is None:
+            model_name = 'crop'
+        super().__init__(model_name=model_name)
         self._dlprv = None  # daylength difference
         self._zv:np.ndarray = None
 

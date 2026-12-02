@@ -146,7 +146,7 @@ class Model(object):
             Quantities.ROUT: [],
             Quantities.DOUT: [],
         }
-        self._requ:dict = {}  # dict containing the required quantities from other models in the model tree
+        self._requ:list = []  # list containing the names of required quantities from other models in the model tree
         self._cs:list = []  # list containing method names which represent conditions
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
         self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
@@ -196,9 +196,9 @@ class Model(object):
     ############################################################################
     # Properties
     @property
-    def requirements(self) -> dict:
+    def requirements(self) -> list[str]:
         """
-        :return: dictionary containing the required quantities from other models in the model tree (sorted according to the time of requirement - initialization or update)
+        :return: list containing the names of required quantities from other models in the model tree (sorted according to the time of requirement - initialization or update)
         :rtype: dict
         """
         return self._requ
@@ -528,10 +528,15 @@ class Model(object):
     def is_required(
             qname:str, 
             unit:str, 
-            model_id:str|None=None, 
+            model_ids:str|list[str]|None=None, 
             model_hints:str|list[str]|None=None,
-            constraint:int|None=None,
-            eval_method:int|None=None
+            model_constraint:int|None=None,
+            model_group:str|None=None,
+            group_pos:str|None=None,
+            parent_id:str|None=None,
+            parent_hints:str|list[str]|None=None,
+            parent_constraint:int|None=None,
+            unique:bool=True
         ):
         """
         Decorator to add required quantities which are part of another model in 
@@ -541,28 +546,44 @@ class Model(object):
         required quantity has to be accessed via the ``value`` property of the 
         attribute).
 
-        :param qname: name of the required quantity in the corresponding model of the model-tree
+        :param qname: name of the quantity
         :type qname: str
-        :param unit: required unit of the quantity
+        :param unit: unit of the quantity
         :type unit: str
-        :param model_id: id of the model which contains the required quantity, defaults to None
-        :type model_id: str | None, optional
+        :param requ_model: instance of model which requires the quantity
+        :type requ_model: _type_
+        :param model_ids: id(s) of model(s) which should contain the quantity, defaults to None
+        :type model_ids: str | list[str] | None, optional
+        :param model_hints: hints to find the model which contains the desired quantity, defaults to None
+        :type model_hints: str | list[str] | None, optional
+        :param model_constraint: constraint to narrow down search are in model-tree to find the model which contains the desired quantity, defaults to None
+        :type model_constraint: int | None, optional
+        :param model_group: name of the group which the model containing desired quantity belongs to, defaults to None
+        :type model_group: str | None, optional
+        :param group_pos: position/index in ``model_group``, defaults to None
+        :type group_pos: int | None, optional
+        :param parent_id: model-id of the parent which contains ``model_group``, defaults to None
+        :type parent_id: str | None, optional
+        :param parent_hints: hints to find parent which should contain ``model_group``, defaults to None
+        :type parent_hints: str | list[str] | None, optional
+        :param parent_constraint: constraint to narrow down search area in model-tree to find parent containing ``model_group``, defaults to None
+        :type parent_constraint: int | None, optional
+        :param unique: flag to indicate if a unique model containing ``qname`` is required, defaults to False
+        :type unique: bool, optional
         """
-        # TODO integrate new arguments appropriately
         def decorator_requ(func):
             @functools.wraps(func)
             def wrapper(obj):
                 from .requ import Requirement
-                if model_id.startswith('.'):
-                    qmodel_id = obj.model_tree.get_model_id_from_relative_path(
-                        obj.model_id, model_id
-                    )
-                else:
-                    qmodel_id = model_id
-                obj._requ[func.__name__] = {
-                    'qname': qname, 'model_id': qmodel_id, 'unit': unit
-                }
-                rq = Requirement(qname, qmodel_id, obj, required_unit=unit)
+                obj._requ.append(func.__name__)
+                rq = Requirement(
+                    qname, unit, obj, unique=unique,
+                    model_ids=model_ids, model_hints=model_hints,
+                    model_constraint=model_constraint, model_group=model_group,
+                    group_pos=group_pos, parent_id=parent_id, 
+                    parent_hints=parent_hints, 
+                    parent_constraint=parent_constraint
+                )
                 setattr(obj, func.__name__, rq)
             return wrapper
         return decorator_requ

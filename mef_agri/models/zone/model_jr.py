@@ -34,13 +34,6 @@ class ZoneJR_V1(ZBase):
         :rtype: ManagementJR
         """
 
-    @Model.is_child_model(Sentinel2_LAI10m)
-    def sentinel2_lai(self) -> Sentinel2_LAI10m:
-        """
-        :return: model which provides lai observations from sentinel-2
-        :rtype: Sentinel2_LAI
-        """
-
     def initialize(self, epoch):
         """
         Initialization of child models
@@ -52,7 +45,6 @@ class ZoneJR_V1(ZBase):
         self.management.initialize(epoch)
         self.atmosphere.initialize(epoch)
         self.soil.initialize(epoch)
-        self.sentinel2_lai.initialize(epoch)
 
     def update(self, epoch):
         """
@@ -68,12 +60,28 @@ class ZoneJR_V1(ZBase):
         :param epoch: current evaluation epoch
         :type epoch: datetime.date
         """
-        self.management.update(epoch)
         super().update(epoch)
+        self.management.update(epoch)
+        self.crop_rotation.update(epoch)
         self.atmosphere.update(epoch)
         self.soil.update(epoch)
-        self.sentinel2_lai.update(epoch)
         if self.crop_rotation.crop_present:
-            # process the crop model from the day after sowing-date until 
-            # it is not present anymore (i.e. harvesting or mulching)
-            self.crop_rotation.current_crop.update(epoch)
+            for cmdl in self.crop_rotation.current_crops.values():
+                cmdl.update(epoch)
+
+
+class ZoneJR_V2(ZoneJR_V1):
+    @Model.is_child_model(Sentinel2_LAI10m)
+    def sentinel2_lai(self) -> Sentinel2_LAI10m:
+        """
+        :return: model which provides lai observations from sentinel-2
+        :rtype: Sentinel2_LAI
+        """
+
+    def initialize(self, epoch):
+        super().initialize(epoch)
+        self.sentinel2_lai.initialize(epoch)
+
+    def update(self, epoch):
+        super().update(epoch)
+        self.sentinel2_lai.update(epoch)

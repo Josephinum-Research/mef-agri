@@ -2,10 +2,9 @@ import numpy as np
 
 from ...base import Model, Quantities as Q
 from ...utils import Units as U
-from .inca_obs import WeatherINCA
 
 
-class Weather_V2009(WeatherINCA):
+class Weather_V2009(Model):
     r"""
     Used constants
     

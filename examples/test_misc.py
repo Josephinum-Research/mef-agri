@@ -1,12 +1,15 @@
-from mef_agri.models.soil.model_swat import Soil_V2009_EPIC
-from mef_agri.models.management.model_jr import Management
+#from mef_agri.models.atmosphere.model_swat import Atmosphere_V2009
+#from mef_agri.models.management.model_jr import Management
+
+
+def test():
+    pass
 
 
 if __name__ == '__main__':
-    soil = Soil_V2009_EPIC(model_name='soil')
-    mgmt = Management(model_name='management')
-    soil.model_tree.connnect(mgmt.model_tree)
-    cands = soil.model_tree.find_model_ids_by_hints(
-        ['soil', 'nutrient', 'nitrogen']
-    )
-    print(cands)
+    #atmo = Atmosphere_V2009(model_name='atmosphere')
+    #mgmt = Management(model_name='management')
+    #for mid in mgmt.model_tree.tree_dict.keys():
+    #    print(mid)
+    var = 1.
+    print(callable(test))

@@ -10,9 +10,10 @@ class CropRotation(object):
     * the initialization of the crop models and the connection of its model tree with the model tree of the top-level zone model (at the day of sowing)
     * the disconnnection of the model trees at the day of harvest
 
-    The case of parallel crops (e.g. mixture of catch crops or nurse crops) are 
-    not supported for now. There can only be one crop at a time wtihin a zone.
-    Otherwise exceptions will be raised.
+    There can be multiple crops at a time in zone (e.g. for catch crop mixtures) 
+    but it is not supported that vegetation periods do overlay each other.
+    I.e. there have to be distinct time windows defined by sowing and harvest 
+    in which it is possible to have multiple crop models.
 
     """
     def __init__(self, zone):
@@ -20,19 +21,24 @@ class CropRotation(object):
         from .base import Model
 
         self._zmdl:Zone = zone
-        self._cmdl:Model = None
+        self._cmdls:dict[str, Model] = {}
         self._data:pd.DataFrame = None
         self._crpprs:bool = False
         self._crpsow:bool = False
-        self._sowd:date = None
 
     @property
     def crop_present(self) -> bool:
         """
-        :return: indicator if crop is present in the currently considedered zone of a field
+        :return: indicator if a crop is present in the currently considedered zone of a field (on the day of sowing this indicator returns ``False``!)
         :rtype: bool
         """
+        if self.crop_sown:
+            return False
         return self._crpprs
+
+    @crop_present.setter
+    def crop_present(self, val):
+        self._crpprs = val
     
     @property
     def crop_sown(self) -> bool:
@@ -41,29 +47,31 @@ class CropRotation(object):
         :rtype: bool
         """
         return self._crpsow
+
+    @crop_sown.setter
+    def crop_sown(self, val):
+        self._crpsow = val
     
     @property
-    def current_crop(self):
+    def current_crops(self) -> dict:
         """
-        :return: crop model of currently present crop
-        :rtype: mef_agri.models.base.Model
+        :return: crop models of currently present crops
+        :rtype: dict[str, mef_agri.models.base.Model]
         """
-        return self._cmdl
+        return self._cmdls
+
+    @current_crops.setter
+    def current_crops(self, val):
+        self._cmdls = val
 
     def add_data(self, data:pd.DataFrame) -> None:
         """
-        add a crop/vegetation period to the crop rotation. The provided 
-        dataframe has to contain the following columns
+        Add a crop/vegetation period or also multiple of them to the crop 
+        rotation. 
+        The provided dataframe should match the structure/column names from  
+        :func:`mef_agri.evaluation.db.DBSchema.table_croprot`.
 
-        * ``cmodel`` - name of the class representing the crop model (``str``)
-        * ``cmodel_module`` - module containing ``cmodel`` (``str``)
-        * ``epoch_start`` - day of sowing (``datetime.date``)
-        * ``epoch_end`` - day of harvest (``datetime.date``)
-
-        :func:`mef_agri.evaluation.db.EvaluationDB.get_crop_rotation` returns 
-        the appropriate ``pandas.DataFrame``.
-
-        :param data: dataframe with columns ``cmodel``, ``cmodel_module``, ``epoch_start``, ``epoch_end``
+        :param data: dataframe with data to define vegetation periods
         :type data: pandas.DataFrame
         """
         if self._data is None:
@@ -79,30 +87,32 @@ class CropRotation(object):
         :param epoch: current evaluation epoch
         :type epoch: datetime.date
         """
-        self._crpsow = False
+        from .base import Model
 
-        episo = epoch.isoformat()
-        if episo in self._data['epoch_start'].values:
-            if (self._sowd is not None) or (self._crpprs):
-                msg = 'There can only be one crop at a time within a zone!'
+        self.crop_sown = False
+        ep = epoch.isoformat()
+        if ep in self._data['epoch_start'].values:
+            if self.crop_present:
+                msg = 'Vegetation periods must not overlay!'
                 raise ValueError(msg)
-            self._crpsow = True
-            self._sowd = date.fromisoformat(episo)
 
-            epdata = self._data[self._data['epoch_start'] == episo]
-            # import corresponding crop model and initialize it
-            self._cmdl = getattr(
-                import_module(epdata['cmodel_module'].values[0]), 
-                epdata['cmodel'].values[0]
-            )()
-            self._cmdl.model_tree.n_particles = \
-                self._zmdl.model_tree.n_particles
-            self._zmdl.model_tree.connnect(self._cmdl.model_tree)
-        elif self._sowd is not None:
-            # imply that crop is present at day after sowing 
-            # to correctly trigger updates in the crop model
-            self._crpprs = True
-            self._sowd = None
-        elif episo in self._data['epoch_end'].values:
-            self._zmdl.model_tree.disconnect(self._cmdl.model_tree)
-            self._crpprs = False
+            self.crop_sown, self.crop_present = True, True
+            for row in self._data[self._data['epoch_start'] == ep].itertuples():
+                cmdl:Model = getattr(
+                    import_module(row.crop_model_module), row.crop_model
+                )(model_name=row.mid)
+                cmdl.initialize(date.fromisoformat(ep))
+                cmdl.model_tree.n_particles = self._zmdl.model_tree.n_particles
+                self._zmdl.model_tree.connnect(cmdl.model_tree)
+                self.current_crops[row.mid] = cmdl
+
+        elif ep in self._data['epoch_end'].values:
+            if not self.crop_present:
+                msg = 'Cannot remove crops (models) from zone because nothing '
+                msg += 'is present!'
+                raise ValueError(msg)
+            
+            for cmdl in self.current_crops.values():
+                self._zmdl.model_tree.disconnect(cmdl.model_tree)
+            self.current_crops = {}
+            self.crop_present = False

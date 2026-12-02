@@ -24,21 +24,25 @@ class Harvest(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('cn_ratio_res', 'crop', U.none)
+    @Model.is_required('cn_ratio_res', U.none, model_hints='crop', unique=False)
     def cnr(self) -> Requirement:
         """
         :return: cn-ratio of crop residues (aboverground biomass - yield + roots)
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass_aboveground', 'crop', U.kg_ha)
+    @Model.is_required(
+        'biomass_aboveground', U.kg_ha, model_hints='crop', unique=False
+    )
     def bma(self) -> Requirement:
         """
         :return: crop aboveground biomass [kg/ha]
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass', 'crop.cyield', U.kg_ha)
+    @Model.is_required(
+        'biomass', 'crop.cyield', U.kg_ha, model_hints='crop', unique=False
+    )
     def bmy(self) -> Requirement:
         """
         :return: yield biomass [kg/ha]
@@ -58,7 +62,7 @@ class Harvest(Model):
         # crop residues from aboveground biomass
         if self.residues_removed is None:
             self.residues_removed = self._zv.copy()
-        cr_abgr = (self.bma.value - self.bmy.value)
+        cr_abgr = (self.bma.sum - self.bmy.sum)
         cr_abgr *= (1. - self.residues_removed)
         
         # compute carbon amounts in soil layers from roots
@@ -77,7 +81,7 @@ class Harvest(Model):
             cres = self.model_tree.get_quantity('C_res', lcm, U.kg_ha)
             cnres = self.model_tree.get_quantity('CN_res', lnm, U.none)
             cadd = 0.58 * crbm  # assumption that 58% of biomass is carbon
-            cnres = (cres * cnres + cadd * self.cnr.value) / (cres + cadd)
+            cnres = (cres * cnres + cadd * self.cnr.mean) / (cres + cadd)
             cres += cadd
             self.model_tree.set_quantity('C_res', lcm, cres, unit=U.kg_ha)
             self.model_tree.set_quantity('CN_res', lnm, cnres, unit=U.none)
