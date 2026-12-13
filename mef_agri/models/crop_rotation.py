@@ -103,6 +103,8 @@ class CropRotation(object):
                 )(model_name=row.mid)
                 cmdl.initialize(date.fromisoformat(ep))
                 cmdl.model_tree.n_particles = self._zmdl.model_tree.n_particles
+                cmdl.model_tree.extra_infos['crop'] = row.crop
+                cmdl.model_tree.extra_infos['cultivar'] = row.cultivar
                 self._zmdl.model_tree.connnect(cmdl.model_tree)
                 self.current_crops[row.mid] = cmdl
 

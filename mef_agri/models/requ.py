@@ -23,6 +23,66 @@ class Requirement(object):
     In this case the provided value is passed to the ``__call__()`` method of 
     the HPFunction and the computed value is returned (``numpy.ndarray``).
     """
+    class GetMethods(object):
+        @property
+        def MEAN(self) -> str:
+            return 'mean'
+
+        @property
+        def MEDIAN(self) -> str:
+            return 'median'
+
+        @property
+        def SUM(self) -> str:
+            return 'sum'
+
+        @property
+        def MAX(self) -> str:
+            return 'max'
+
+        @property
+        def MIN(self) -> str:
+            return 'min'
+
+    class SetMethods(object):
+        @property
+        def SAME(self) -> str:
+            """
+            :return: set the same value to all models being represented by :class:`Requirement`
+            :rtype: str
+            """
+            return 'same'
+
+        @property
+        def DISTRIBUTE_EQUAL(self) -> str:
+            """
+            :return: divide provided value by the number of models being represented by :class:`Requirement`
+            :rtype: str
+            """
+            return 'equal'
+
+        @property
+        def DISTRIBUTE(self) -> str:
+            """
+            When using as setter, a dictionary has to be provided with keys 
+
+            * ``'value'`` - value which should be distributed
+            * ``'fractions'`` - list containing fractions of value which should be set to the corresponding model (list elements will be normalized!)
+
+            Important Note!
+
+            Such a setter can only be applied to models (represented by 
+            :class:`Requirement`) which exhibit a hierarchy being the same as 
+            ``'fractions'``!
+            This is realized in a model where child models are contained in a 
+            group (see :func:`mef_agri.models.base.Model.is_required`) and where 
+            each of this child models has a specified position in this group!
+
+            :return: distribute provided ``'value'`` according to ``'fractions'`` to models represented by :class:`Requirement`
+            :rtype: str
+            """
+            return 'distribute'
+
     def __init__(
             self, 
             qname:str, 
@@ -36,7 +96,8 @@ class Requirement(object):
             parent_id:str|None=None,
             parent_hints:str|list[str]|None=None,
             parent_constraint:int|None=None,
-            unique:bool=False
+            unique:bool=False,
+            in_tree:bool=True
         ):
         """
         :param qname: name of the quantity
@@ -63,6 +124,8 @@ class Requirement(object):
         :type parent_constraint: int | None, optional
         :param unique: flag to indicate if a unique model containing ``qname`` is required, defaults to False
         :type unique: bool, optional
+        :param in_tree: flag to indicate that corresponding model should only be searched in the same model-tree, defaults to True
+        :type in_tree: bool, optional
         """
         from .tree import SearchConstraint
         from .base import Model
@@ -71,6 +134,7 @@ class Requirement(object):
         self._qunit:str = unit
         self._rmdl:Model = requ_model
         self._unique:bool = unique
+        self._intree:bool = in_tree
         self._gqm = self._rmdl.model_tree.get_quantity
 
         self._mids:str|list[str] = model_ids
@@ -95,6 +159,18 @@ class Requirement(object):
             self._pc.constraint = parent_constraint
 
         self._mvgm:str = None
+        self._mvsm:str = None
+        self._checked:bool = False
+
+    @property
+    def model_ids(self) -> str|list[str]:
+        """
+        :return: model-id(s) to which required quantity(ies) belong to
+        :rtype: str|list[str]
+        """
+        if not self._checked:
+            self.check()
+        return self._mids
 
     @property
     def get_method(self) -> str:
@@ -109,82 +185,65 @@ class Requirement(object):
         self._mvgm = mvgm
 
     @property
-    def value(self):
+    def set_method(self) -> str:
         """
-        :return: get the requested quantity from the model tree (also acts as setter)
-        :rtype: numpy.ndarray
+        :return: default method which is used when using :func:`value` as setter and the requirement represents multiple quantities, defaults to ``'mean'``
+        :rtype: str
         """
-        if isinstance(self._mids, str):
-            return self._gqm(self._qname, self._mids, self._qunit)
-        else:
-            if self.get_method is None:
-                msg = 'No default get-method is specified when mulitple '
-                msg += 'quantities are required and using `Requirement.value`!'
-                raise ValueError(msg)
-            if self.get_method == self.__class__.mean.__name__:
-                return self.mean
-            elif self.get_method == self.__class__.median.__name__:
-                return self.median
-            elif self.get_method == self.__class__.sum.__name__:
-                return self.sum
-            elif self.get_method == self.__class__.max.__name__:
-                return self.max
-            elif self.get_method == self.__class__.min.__name__:
-                return self.min
-            else:
-                msg = 'Provided get-method is not supported!'
-                raise ValueError(msg)
+        return self._mvsm
 
-    @value.setter
-    def value(self, value):
-        if isinstance(self._mids, str):
-            self._rmdl.model_tree.set_quantity(
-                self._qname, self._mids, value, unit=self._qunit
-            )
-        else:
-            # TODO
-            raise NotImplementedError()
+    @set_method.setter
+    def set_method(self, mvsm):
+        self._mvsm = mvsm
+
+    @property
+    def value(self):
+        return self._get_method(self.get_method)
 
     @property
     def mean(self):
-        if isinstance(self._mids, str):
-            return self.value
-        return np.mean(self._get_multi_values(), axis=0)
+        return self._get_method(self.GetMethods.MEAN)
 
     @property
     def median(self):
-        if isinstance(self._mids, str):
-            return self.value
-        return np.median(self._get_multi_values(), axis=0)
+        return self._get_method(self.GetMethods.MEDIAN)
 
     @property
     def sum(self):
-        if isinstance(self._mids, str):
-            return self.value
-        return np.sum(self._get_multi_values(), axis=0)
+        return self._get_method(self.GetMethods.SUM)
 
     @property
     def max(self):
-        if isinstance(self._mids, str):
-            return self.value
-        return np.max(self._get_multi_values(), axis=0)
+        return self._get_method(self.GetMethods.MAX)
 
     @property
     def min(self):
-        if isinstance(self._mids, str):
-            return self.value
-        return np.min(self._get_multi_values(), axis=0)
+        return self._get_method(self.GetMethods.MIN)
+
+    @value.setter
+    def value(self, value):
+        self._set_method(self.set_method, value)
+
+    @value.setter
+    def value_same(self, value):
+        self._set_method(self.SetMethods.SAME, value)
+
+    @value.setter
+    def value_distribute_equal(self, value):
+        self._set_method(self.SetMethods.DISTRIBUTE_EQUAL, value)
+
+    @value.setter
+    def value_distribute(self, vdef):
+        self._set_method(self.SetMethods.DISTRIBUTE, vdef)
 
     def check(self):
         """
-        Check if the requiremnt can be satisfied based on the input and 
+        Check if the requirement can be satisfied based on the input and 
         information passed to the constructor of this class.
         If yes, the model-id(s) to get the corresponding quantity/ies are 
         appropriately set.
         If not an exception is raised.
         """
-        # TODO when should checks be done if the requesting model is in 
-        # TODO zone-tree and required quantity in a crop-tree???
         err_prefix = f'\tRequesting model -> {self._rmdl.__class__.__name__}\n'
         err_prefix = f'\tQuantity name -> {self._qname} [{self._qunit}]\n'
 
@@ -206,29 +265,32 @@ class Requirement(object):
         try:
             mids = tree.find_model_ids_by_quantity(
                 self._qname, self._qunit, model_hints=self._mh, 
-                constraint=self._mc
+                constraint=self._mc, exclude_connected_trees=self._intree
             )
         except Exception as exc:
             raise RequirementError(err_prefix + str(exc))
 
         if self._mg is not None:
             try:
-                mid = tree.find_model_id_in_group(
+                gmids = tree.find_model_id_in_group(
                     self._mg, self._mgi, parent_id=self._pid, 
-                    parent_hints=self._ph, parent_constraint=self._pc
+                    parent_hints=self._ph, parent_constraint=self._pc,
+                    exclude_connected_trees=self._intree
                 )
             except Exception as exc:
                 raise RequirementError(err_prefix, str(exc))
 
-            if not (mid in mids):
+            check = [mid for mid in mids if mid in gmids]
+            if not check:
                 if self._unique:
-                    msg = err_prefix + 'Model found with '
-                    msg += '`ModelTree.find_model_id_in_group` does not match '
+                    msg = err_prefix + 'Models found with '
+                    msg += '`ModelTree.find_model_id_in_group` do not match '
                     msg += 'with models found with '
                     msg += '`ModelTree.find_model_ids_by_quantity`!'
                     raise RequirementError(msg)
                 else:
-                    mids.append(mid)
+                    newms = [mid for mid in gmids if not (mid in mids)]
+                    mids += newms
 
         if len(mids) == 0:
             msg = err_prefix = 'Could not find a model containing '
@@ -261,9 +323,81 @@ class Requirement(object):
             raise RequirementError(msg)
         return mid
 
+    def _get_method(self, gm:str):
+        if not self._checked:
+            self.check()
+
+        if isinstance(self._mids, str):
+            return self._gqm(self._qname, self._mids, self._qunit)
+        
+        if gm is None:
+            msg = 'No default get-method is specified when mulitple '
+            msg += 'quantities are required and using `Requirement.value`!'
+            raise RequirementError(msg)
+        elif gm == self.GetMethods.MEAN:
+            return np.mean(self._get_multi_values(), axis=0)
+        elif gm == self.GetMethods.MEDIAN:
+            return np.median(self._get_multi_values(), axis=0)
+        elif gm == self.GetMethods.SUM:
+            return np.sum(self._get_multi_values(), axis=0)
+        elif gm == self.GetMethods.MAX:
+            return np.max(self._get_multi_values(), axis=0)
+        elif gm == self.GetMethods.MIN:
+            return np.min(self._get_multi_values(), axis=0)
+        else:
+            msg = 'Provided get-method is not supported!'
+            raise RequirementError(msg)
+
     def _get_multi_values(self) -> np.ndarray:
         margs = [(self._qname, mid, self._qunit) for mid in self._mids]
         return np.vstack([np.atleast_2d(self._gqm(*args)) for args in margs])
+
+    def _set_method(self, sm:str, value):
+        if not self._checked():
+            self.check()
+        if isinstance(self._mids, str):
+            self._rmdl.model_tree.set_quantity(
+                self._qname, self._mids, value, unit=self._qunit
+            )
+        if sm is None:
+            msg = 'No default set-method is specified when multiple '
+            msg += 'quantities are required and using `Requirement.value`!'
+            raise RequirementError(msg)
+        elif sm in (self.SetMethods.SAME, self.SetMethods.DISTRIBUTE_EQUAL):
+            val = \
+                value if sm == self.SetMethods.SAME else value / len(self._mids)
+            for mid in self._mids:
+                self._rmdl.model_tree.set_quantity(
+                    self._qname, mid, val, unit=self._qunit
+                ) 
+        elif sm == self.SetMethods.DISTRIBUTE:
+            if isinstance(self._mids, str):
+                msg = '`value_distribute` can only be used when `Requirement` '
+                msg += 'represents multiple quantities from multiple models!'
+                raise RequirementError(msg)
+            if (
+                (not isinstance(value, dict)) or 
+                ('value' not in value.keys()) or 
+                ('fractions' not in value.keys())
+            ):
+                msg = 'Value provided to `value_distribute` has to be of type '
+                msg += '`dict` with keys `value` and `fractions`!'
+                raise RequirementError(msg)
+            if len(self._mids) != len(value['fractions']):
+                msg = 'Provided `fractions` to `value_distribute` do not have same '
+                msg += 'length as `model_ids`!'
+                raise RequirementError(msg)
+            sumfr = 0
+            for fr in value['fractions']:
+                sumfr += fr
+            for fr, mid in zip(value['fractions'], self._mids):
+                val = value['value'] * (fr / sumfr)
+                self._rmdl.model_tree.set_quantity(
+                    self._qname, mid, val, unit=self._qunit
+                )
+        else:
+            msg = 'Provided set-method is not supported!'
+            raise RequirementError(msg)
 
     def __call__(self, value) -> np.ndarray:
         """

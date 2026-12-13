@@ -1,10 +1,10 @@
 import numpy as np
 from inspect import isclass
 
-from . import Interface
-from ..db import EvalDB
-from ...models.base import Model, Quantities as Q
-from ...models.utils import Units
+from .interfaces import Interface
+from .db import EvalDB
+from ..models.base import Model, Quantities as Q
+from ..models.utils import Units
 
 
 class ModelDefinition(object):

@@ -1,5 +1,3 @@
-from copy import deepcopy
-
 from . import TaskInterface
 from ...stats_utils import DISTRIBUTIONS as D
 from ....models.base import Model, Quantities as Q

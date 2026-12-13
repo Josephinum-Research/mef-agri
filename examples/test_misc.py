@@ -1,15 +1,23 @@
-#from mef_agri.models.atmosphere.model_swat import Atmosphere_V2009
-#from mef_agri.models.management.model_jr import Management
+from test_tree1 import Model1
 
+class Base(object):
+    def __init__(self):
+        pass
 
-def test():
-    pass
+class Parent(Base):
+    def __init__(self):
+        super().__init__()
+
+class Child(Parent):
+    def __init__(self):
+        super().__init__()
 
 
 if __name__ == '__main__':
-    #atmo = Atmosphere_V2009(model_name='atmosphere')
-    #mgmt = Management(model_name='management')
-    #for mid in mgmt.model_tree.tree_dict.keys():
-    #    print(mid)
-    var = 1.
-    print(callable(test))
+    m1 = Model1()
+    m2 = m1.__class__()
+    #m1.model_tree.iteration_start = m1.m23.m35.model_id
+    #m1.model_tree.iteration_direction = m1.model_tree.IDIR_UP_ALL
+    #m1.model_tree.iteration_order = m1.model_tree.IORDER_H
+    #for model in m1.model_tree:
+    #    print(model.model_id)

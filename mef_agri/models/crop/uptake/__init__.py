@@ -1,0 +1,1 @@
+from ._models.epic import Uptake as Uptake_EPIC

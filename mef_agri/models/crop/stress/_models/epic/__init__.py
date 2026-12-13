@@ -1,14 +1,14 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
 class Stress(Model):
     """
-    Stress model which considers water-, temperature-, aeration and nitrogen-stress 
-    according to [R2]_ .
+    Stress model which considers water-, temperature-, aeration and 
+    nitrogen-stress according to [R2]_ .
     """
 
     def __init__(self, **kwargs):
@@ -70,10 +70,12 @@ class Stress(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('water', 'crop.demand', U.mm_day)
+    @Model.is_required(
+        'water', U.mm_day, model_hints=['demand'], unique=True, in_tree=True
+    )
     def wdem(self) -> Requirement:
         r"""
-        RQ - ``'water'`` from model with id ``'crop.demand'``
+        required quantity
 
         :math:`c_{\textrm{W-dem},k}\ [\frac{mm}{day}]`
 
@@ -81,10 +83,12 @@ class Stress(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water', 'crop.uptake', U.mm_day)
+    @Model.is_required(
+        'water', U.mm_day, model_hints=['uptake'], unique=True, in_tree=True
+    )
     def wupt(self) -> Requirement:
         r"""
-        RQ - ``'water'`` from model with id ``'crop.uptake'``
+        required quantity
 
         :math:`c_{\textrm{W-up},k}\ [\frac{mm}{day}]`
 
@@ -92,76 +96,13 @@ class Stress(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('moisture_1m', 'zone.soil.supply', U.frac)
-    def m1m(self) -> Requirement:
-        r"""
-        RQ - ``moisture_1m`` from model with id ``'zone.soil.supply'``
-
-        :math:`s_{\textrm{W-m1m},k}\ [\ ]`
-
-        :return: moisture of first meter of soil
-        :rtype: Requirement
-        """
-
-    @Model.is_required('porosity', 'zone.soil', U.frac)
-    def por(self) -> Requirement:
-        r"""
-        RQ - ``'porosity'`` from model with id ``'zone.soil'``
-
-        :math:`s_{\textrm{por},0}\ [\ ]`
-
-        :return: soil porosity (fraction of total volume)
-        :rtype: Requirement
-        """
-
-    @Model.is_required('critical_aeration_factor', 'crop', U.none)
-    def caf(self) -> Requirement:
-        r"""
-        RQ - ``'critical_aeration_factor'`` from model with id ``'crop'``
-
-        :math:`c_{\textrm{caf},0}\ [\ ]`
-
-        :return: critical aeration factor of crop
-        :rtype: Requirement
-        """
-
-    @Model.is_required('temperature', 'zone.soil.surface.temperature', U.degC)
-    def stemp(self) -> Requirement:
-        r"""
-        RQ - ``'temperature'`` from model with id ``'zone.soil.surface.temperature'``
-
-        :math:`s_{\textrm{T-t},s,k}\ [^\circ C]`
-
-        :return: soil surface temperature
-        :rtype: Requirement
-        """
-
-    @Model.is_required('temperature_base', 'crop.development', U.degC)
-    def tb(self) -> Requirement:
-        r"""
-        RQ - ``temperature_base`` from model with id ``'crop.development'``
-
-        :math:`c_{\textrm{D-tb},0}\ [^\circ C]`
-
-        :return: crop specific base temperature
-        :rtype: Requirement
-        """
-
-    @Model.is_required('temperature_opt', 'crop.development', U.degC)
-    def to(self) -> Requirement:
-        r"""
-        RQ - ``temperature_opt`` from model with id ``'crop.development'``
-
-        :math:`c_{\textrm{D-to},0}\ [^\circ C]`
-
-        :return: crop specific optimum temperature
-        :rtype: Requirement
-        """
-
-    @Model.is_required('n_amount_opt', 'crop.demand', U.kg_ha)
+    @Model.is_required(
+        'n_amount_opt', U.kg_ha, model_hints=['demand'], 
+        unique=True, in_tree=True
+    )
     def nao(self) -> Requirement:
         r"""
-        RQ - ``'n_amount_opt'`` from model with id ``'crop.demand'``
+        required quantity
 
         :math:`c_{\textrm{N-ao},k}\ [\frac{kg}{ha}]`
 
@@ -169,14 +110,99 @@ class Stress(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('nitrogen_sum', 'crop.uptake', U.kg_ha)
+    @Model.is_required(
+        'nitrogen_sum', U.kg_ha, model_hints=['uptake'], 
+        unique=True, in_tree=True
+    )
     def nsum(self) -> Requirement:
         r"""
-        RQ - ``'nitrogen_sum'`` from model with id ``'crop.uptake'``
+        required quantity
 
         :math:`c_{\textrm{N-ups},k}\ [\frac{kg}{ha}]`
 
         :return: sum of nitrogen uptake of current crop/vegetation period
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'critical_aeration_factor', U.none, model_hints=['hints'], 
+        unique=True, in_tree=True
+    )
+    def caf(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`c_{\textrm{caf},0}\ [\ ]`
+
+        :return: critical aeration factor of crop
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'temperature_base', U.degC, model_hints=['development'], 
+        unique=True, in_tree=True
+    )
+    def tb(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`c_{\textrm{D-tb},0}\ [^\circ C]`
+
+        :return: crop specific base temperature
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'temperature_opt', U.degC, model_hints=['development'],
+        unique=True, in_tree=True
+    )
+    def to(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`c_{\textrm{D-to},0}\ [^\circ C]`
+
+        :return: crop specific optimum temperature
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'temperature', U.degC, model_hints=['soil', 'surface', 'temperature'],
+        unique=True, in_tree=False
+    )
+    def stemp(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`s_{\textrm{T-t},s,k}\ [^\circ C]`
+
+        :return: soil surface temperature
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'porosity', U.frac, model_hints=['soil'], in_tree=False
+    )
+    def por(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`s_{\textrm{por},0}\ [\ ]`
+
+        :return: soil porosity (fraction of total volume)
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'moisture_1m', U.frac, model_hints=['soil', 'supply'], in_tree=False
+    )
+    def m1m(self) -> Requirement:
+        r"""
+        required quantity
+
+        :math:`s_{\textrm{W-m1m},k}\ [\ ]`
+
+        :return: moisture of first meter of soil
         :rtype: Requirement
         """
 

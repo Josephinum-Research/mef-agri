@@ -91,3 +91,10 @@ References
     Comprehensive evaluation of the DSSAT-CSM-CERES-Wheat for simulating winter rye against multi-environment data in Germany
     Agronomy Journal, vol. 116, no. 4, pp. 1844-1868
     https://doi.org/10.1002/agj2.21590
+
+.. [R14]
+    Zhou, X. and Liu, H. and Li, L.
+    Estimation of water interception of winter wheat canopy under sprinkler irrigation using UAV image data
+    Water, Vol. 16, No. 24
+    2024
+    https://doi.org/10.3390/w16243609

@@ -5,38 +5,26 @@ from copy import deepcopy
 
 
 class EvalSetup(object):
-    def __init__(self, edb, prj_dt, data_intfs, task_intfs):
+    def __init__(self, edb, prj):
         """
         TODO
-
-        :param edb: _description_/
-        :type edb: EvalDB
-        :param prj_dt: _description_
-        :type prj_dt: ProjectTasksExtension
-        :param data_intfs: _description_
-        :type data_intfs: list[Interface]
-        :param task_intfs: _description_
-        :type task_intfs: list[Interface]
         """
-        from .interfaces import Interface
         from .db import EvalDB
         from .zoning import Zoning
         from ..farming.tasks import ProjectTasksExtension
 
         self._edb:EvalDB = edb
-        self._prj:ProjectTasksExtension = prj_dt
-        self._dintfs:dict[str, Interface] = {}
-        for intf in data_intfs:
-            self._dintfs[intf.data_source_id] = intf
-        self._tintfs:dict[str, Interface] = {}
-        for intf in task_intfs:
-            self._tintfs[intf.data_source_id] = intf
-
+        self._prj:ProjectTasksExtension = prj
         # other internal variables
         self._ins_cmds:list[str] = []
         self._field:str = None
         self._zoning:Zoning = None
         self._zinfos:DataFrame = None
+        self._zdata:dict = {}
+        # TODO structure of self._zdata
+        # first level - data-source ids/task-names
+        # second level - epochs
+        # third level - data-types (if available)
 
     def set_up_eval(
             self, field_name, zoning_folder_id, zmodel, cmodels, info=None
@@ -47,10 +35,16 @@ class EvalSetup(object):
         The evaluation interval (i.e. first and last epoch) will be deduced from 
         the zoning specified with ``field_name`` and ``zoning_folder_id``.
 
-        If ``cmodels`` is a dictionary, the keys have to match the sowing date 
-        (from tasks) for which the corresponding model should be applied.
-        If it is one class-definition/instance, the same crop model will be used 
-        for all vegetation periods in the specified evaluation interval.
+        ``cmodels`` can exhibit three structures
+
+        * if it is provided as one crop-model, the same crop-model will be used for all vegetation periods in the desired evaluation-run
+        * if it is provided as dictionary the keys have to represent the sowing-dates and for the values two further possibilities exist
+
+            * if the values are crop-models, they will be used in the corresponding vegetation periods (also if multiple crops are sown, e.g. catch crops)
+            * if the values are arrays, the elements of such an array are again dictionaries with keys ``'crop'``, ``'cultivar'``, ``'cmodel'`` (class)
+
+        in every case if a crop-model is provided in ``cmodels`` it has to be 
+        the desired class, not an instance/object!
 
         :param field_name: _description_
         :type field_name: str
@@ -63,37 +57,48 @@ class EvalSetup(object):
         :param info: _description_, defaults to None
         :type info: str, optional
         """
-        from .interfaces.mdef import ModelDefinition
+        from .mdef import ModelDefinition
 
         self._ins_cmds = []  # clear already available insert commands
         self._field = field_name
         self._zoning = self._edb.zoning_data.get_zoning_by_id(
             field_name, zoning_folder_id
         )
+
+        # set up dataframe containing all infos on zones
         self._zinfos = self._edb.queries.zids_zones_by_field_zoning(
             self._field, zoning_folder_id
         )
-
         last_eid = self._edb.number_of_rows(self._edb.schema.table_evals.name)
         self._zinfos['eid'] = [
             last_eid + i + 1 for i in range(len(self._zinfos))
         ]
-        # dictionary containing the model-structure for each zone in the field
-        self._mdefs:dict[str, ModelDefinition] = None
-
-        self._ins_eval(info, zmodel)
-        self._process_tasks(cmodels)
-        self._process_data()
-
-    def _ins_eval(self, info:str, zmodel):
-        from .interfaces.mdef import ModelDefinition
-
         if isclass(zmodel):
             zmodel = zmodel()
-        zmname = zmodel.__class__.__name__
-        zmmodule = zmodel.__class__.__module__
+        self._zinfos['zmodel'] = [
+            deepcopy(zmodel) for i in range(len(self._zinfos))
+        ]
 
-        znames, mdefs = [], []
+        # create general evaluation information
+        self._ins_eval(info)
+
+        # TODO
+        # process tasks to have crop-rotation info available
+        # zone the task data and insert it into self._zdata
+        # loop model-tree and process interfaces
+        # if required data-source id is not available in self._zdata > zone it and insert it (if it is also required by another interface)
+        # set up ModelDefinition from processed interface(s)
+
+        self._process_tasks(cmodels)
+        # dictionary containing the model-structure for each zone in the field
+        self._mdefs:dict[str, ModelDefinition] = None
+        self._process_data()
+
+    def _ins_eval(self, info:str):
+        zmname = self._zinfos['zmodel'].values[0].__class__.__name__
+        zmmodule = self._zinfos['zmodel'].values[0].__class__.__module__
+
+        znames = []
         for tpl in self._zinfos.itertuples():
             self._ins_cmds.append(
                 self._edb.schema.table_evals.sql_insert(
@@ -107,19 +112,9 @@ class EvalSetup(object):
                 )
             )
             znames.append(tpl.zone_name)
-            mdefs.append(ModelDefinition(self._edb, zmodel))
-        self._mdefs = dict(zip(znames, mdefs))
 
     def _process_tasks(self, cmodels):
         """
-        ``cmodels`` can exhibit three structures
-
-        * if it is provided as one crop-model, the same crop-model will be used for all vegetation periods in the desired evaluation-run
-        * if it is proivded as dictionary the keys have to represent the sowing-dates and for the values two further possibilities exist
-
-            * if the values are crop-models, they will be used in the corresponding vegetation periods (also if multiple crops are sown, e.g. catch crops)
-            * if the values are arrays, the elements of such an array are again dictionaries with keys ``'crop'``, ``'cultivar'``, ``'cmodel'`` (class or instance)
-
         :param cmodels: crop models which should be used to evaluate crop related processes
         :type cmodels: Model | dict[str, Model] | dict[str, list[dict]]
         """
@@ -127,6 +122,7 @@ class EvalSetup(object):
         from ..farming.tasks.sowing import Sowing
         from ..farming.tasks.harvest import Harvest
         from .interfaces.tasks import TaskInterface
+        from ..models.base import Model
 
         tasks = self._prj.get_tasks(
             self._field, self._zoning.valid_from, self._zoning.valid_until
@@ -140,16 +136,15 @@ class EvalSetup(object):
             'cmodels': [],
             'mids': []
         }
-        nthcrop = 1
+        sowinfo, nthcrop = None, 1
         for zcont in self._zinfos.itertuples():
-            for intf in self._tintfs.values():
-                intf.reset_quantity_defs()
-
             for etasks in tasks.values():
                 for tname, task in etasks.items():
                     epoch = task.date_begin.isoformat()
                     # determine vegetation periods
                     if tname == Sowing.__name__:
+                        if sowinfo is None:
+                            sowinfo = deepcopy(sowinfo_init)
                         if sowinfo['epoch'] is not None:
                             msg = 'There is already a sowing task done from '
                             msg += f'on field {self._field} from '
@@ -158,7 +153,6 @@ class EvalSetup(object):
                             msg += 'Sowing-task!'
                             raise ValueError(msg)
 
-                        sowinfo = deepcopy(sowinfo_init)
                         sowinfo['epoch'] = deepcopy(epoch)
                         for appl in task.applications:
                             sowinfo['crops'].append(appl.crop.value)
@@ -178,12 +172,19 @@ class EvalSetup(object):
                                     cmodel = cminfo
                             else:
                                 cmodel = cmodels
-                            if isclass(cmodel):
-                                cmodel = cmodel()
+
+                            # provide sowinfos and extend zone-model-tree
                             mid = f'crop_{nthcrop}'
-                            self._mdefs[zcont.zone_name].add_crop_model(
-                                cmodel, mid
-                            )
+                            if isclass(cmodel):
+                                cmodel:Model = cmodel(model_name=mid)
+                            else:
+                                cmodel:Model = cmodel.__class__(model_name=mid)
+                            zmdl:Model = self._zinfos[
+                                self._zinfos['zid'] == zcont.zid
+                            ]['zmodel']
+                            zmdl.model_tree.connnect(cmodel.model_tree)
+                            # TODO
+
                             sowinfo['cmodels'].append(cmodel)
                             sowinfo['mids'].append(mid)
                             nthcrop += 1

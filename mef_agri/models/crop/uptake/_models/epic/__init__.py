@@ -1,21 +1,15 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
-from ....evaluation.stats_utils import DISTRIBUTIONS
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
 class Uptake(Model):
-    INITIAL_STATE_VALUES = {
-        'nitrogen_sum': {
-            'value': 0.0,
-            'distr': {
-                'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                'std': 0.001
-            }
-        }
-    }
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        from .defaults import initial_states
+        self.defaults_module = initial_states.__module__
 
     @Model.is_quantity(Q.STATE, U.kg_ha)
     def nitrogen_sum(self) -> np.ndarray:
@@ -50,10 +44,12 @@ class Uptake(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('water', 'zone.soil.supply', U.mm_day)
+    @Model.is_required(
+        'water', U.mm_day, model_hints=['soil', 'supply'], in_tree=False
+    )
     def wsup(self) -> Requirement:
         r"""
-        RQ - ``'water'`` from model with id ``'zone.soil.supply'``
+        required quantity
 
         :math:`s_{\textrm{W-avl},k}\ [\frac{mm}{day}]`
 
@@ -61,10 +57,12 @@ class Uptake(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('nitrogen', 'zone.soil.supply', U.kg_haxday)
+    @Model.is_required(
+        'nitrogen', U.kg_haxday, model_hints=['soil', 'supply'], in_tree=False
+    )
     def nsup(self) -> Requirement:
         r"""
-        RQ - ``'nitrogen'`` from model with id ``'zone.soil.supply'``
+        required quantity
 
         :math:`s_{\textrm{N-avl},k}\ [\frac{kg}{ha\cdot day}]`
         
@@ -72,10 +70,13 @@ class Uptake(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('n_amount_opt', 'crop.demand', U.kg_ha)
+    @Model.is_required(
+        'n_amount_opt', U.kg_ha, model_hints=['demand'], 
+        unique=True, in_tree=True
+    )
     def nao(self) -> Requirement:
         r"""
-        RQ - ``'n_amount_opt'`` from model with id ``'crop.demand'``
+        required quantity
 
         :math:`c_{\textrm{N-ao},k}\ [\frac{kg}{ha}]`
 

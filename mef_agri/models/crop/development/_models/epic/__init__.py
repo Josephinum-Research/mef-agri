@@ -1,10 +1,8 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
-from ....evaluation.stats_utils import DISTRIBUTIONS
-from ....farming.crops import Crops
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
 class Development(Model):
@@ -15,172 +13,12 @@ class Development(Model):
 
     kwargs :math:`\rightarrow` see :class:`mef_agri.models.base.Model`
     """
-    DEFAULT_PARAM_VALUES = {
-        Crops.Maize.NAME: {
-            'temperature_base': {
-                'value': 8.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'temperature_opt': {
-                'value': 25.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'heat_units_pot': {
-                'value': 2700.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 100.0
-                }
-            },
-            'hufl_coeff1': {
-                'value': 15.01,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.5
-                }
-            },
-            'hufl_coeff2': {
-                'value': 50.95,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 1.0
-                }
-            }
-        },
-        Crops.WinterWheat.NAME: {
-            'temperature_base': {
-                'value': 0.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'temperature_opt': {
-                'value': 15.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'heat_units_pot': {
-                'value': 1800.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 50.0
-                }
-            },
-            'hufl_coeff1': {
-                'value': 3.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.5
-                }
-            },
-            'hufl_coeff2': {
-                'value': 10.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 1.0
-                }
-            }
-        },
-        Crops.WinterBarley.NAME: {
-            'temperature_base': {
-                'value': 0.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'temperature_opt': {
-                'value': 15.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'heat_units_pot': {
-                'value': 1800.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 100.0
-                }
-            },
-            'hufl_coeff1': {
-                'value': 15.01,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.5
-                }
-            },
-            'hufl_coeff2': {
-                'value': 50.95,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 1.0
-                }
-            }
-        },
-        Crops.Soybean.NAME: {
-            'temperature_base': {
-                'value': 10.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'temperature_opt': {
-                'value': 25.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.NORMAL_1D,
-                    'std': 0.5
-                }
-            },
-            'heat_units_pot': {
-                'value': 1200.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 100.0
-                }
-            },
-            'hufl_coeff1': {
-                'value': 15.01,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.5
-                }
-            },
-            'hufl_coeff2': {
-                'value': 50.95,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 1.0
-                }
-            }
-        }
-    }
-    INITIAL_STATE_VALUES = {
-        'heat_unit_index': {
-            'value': 0.0,  # []
-            'distr': {
-                'distr_id': DISTRIBUTIONS.TRUNCNORM_1D,
-                'std': 0.01,
-                'lb': 0.0,
-                'ub': 1.0
-            }
-        }
-    }
-
     def __init__(self, **kwargs):
+        from .defaults import default_parameters
         super().__init__(**kwargs)
         self._zv:np.ndarray = None
         self.winter_dormancy:bool = None
+        self.defaults_module = default_parameters.__module__
 
     @Model.is_quantity(Q.STATE, U.frac)
     def heat_unit_index(self) -> np.ndarray:
@@ -281,10 +119,13 @@ class Development(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('temperature_max', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_max', U.degC, model_hints=['atmosphere', 'weather'],
+        unique=True, in_tree=False
+    )
     def tmax(self) -> Requirement:
         r"""
-        RQ - ``'temperature_max'`` from model with id ``'zone.atmosphere.weather'``
+        required quantity
 
         :math:`a_{\textrm{tmax},k}\ [^\circ C]`
 
@@ -292,10 +133,13 @@ class Development(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_min', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_min', U.degC, model_hints=['atmosphere', 'weather'],
+        unique=True, in_tree=False
+    )
     def tmin(self) -> Requirement:
         r"""
-        RQ - ``'temperature_min'`` from model with id ``'zone.atmosphere.weather'``
+        required quantity
 
         :math:`a_{\textrm{tmin},k}\ [^\circ C]` 
 
@@ -303,10 +147,13 @@ class Development(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('daylength', 'zone.atmosphere.daylength', U.h)
+    @Model.is_required(
+        'daylength', U.h, model_hints=['atmosphere', 'daylength'], 
+        unique=True, in_tree=False
+    )
     def dl(self) -> Requirement:
         r"""
-        RQ - ``'daylength'`` from model with id ``'zone.atmosphere.daylength'``
+        required quantity
 
         :math:`a_{\textrm{dl},k}\ [h]`
 

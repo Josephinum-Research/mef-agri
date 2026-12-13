@@ -1,10 +1,8 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
-from ....farming.crops import Crops
-from ....evaluation.stats_utils import DISTRIBUTIONS
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
 class Roots(Model):
@@ -13,64 +11,10 @@ class Roots(Model):
 
     kwargs :math:`\rightarrow` :class:`mef_agri.models.base.Model`
     """
-    DEFAULT_PARAM_VALUES = {
-        Crops.Maize.NAME: {
-            'depth_max': {
-                'value': 2.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.TRUNCNORM_1D,
-                    'std': 0.15,
-                    'lb': 1.3,
-                    'ub': 2.1
-                }
-            }
-        },
-        Crops.WinterWheat.NAME: {
-            'depth_max': {
-                'value': 2.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.TRUNCNORM_1D,
-                    'std': 0.15,
-                    'lb': 1.3,
-                    'ub': 2.1
-                }
-            }
-        },
-        Crops.WinterBarley.NAME: {
-            'depth_max': {
-                'value': 2.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.TRUNCNORM_1D,
-                    'std': 0.15,
-                    'lb': 1.3,
-                    'ub': 2.1
-                }
-            }
-        },
-        Crops.Soybean.NAME: {
-            'depth_max': {
-                'value': 2.0,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.TRUNCNORM_1D,
-                    'std': 0.15,
-                    'lb': 1.3,
-                    'ub': 2.1
-                }
-            }
-        }
-    }
-    INITIAL_STATE_VALUES = {
-        'biomass': {
-            'value': 0.0,  # [t/ha]
-            'distr': {
-                'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                'std': 0.01
-            }
-        }
-    }
-
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        from .defaults import default_parameters
+        self.defaults_module = default_parameters.__module__
 
     @Model.is_quantity(Q.STATE, U.t_ha)
     def biomass(self) -> np.ndarray:
@@ -116,10 +60,13 @@ class Roots(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('biomass_rate', 'crop', U.t_haxday)
+    @Model.is_required(
+        'biomass_rate', U.t_haxday, model_hints=['crop'], 
+        unique=True, in_tree=True
+    )
     def bmtr(self) -> Requirement:
         r"""
-        RQ - ``'biomass_rate'`` from model with id ``'crop'``
+        required quantity
 
         :math:`c_{\Delta\textrm{bm},k}\ [\frac{t}{ha\cdot day}]`
 
@@ -127,10 +74,12 @@ class Roots(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass', 'crop', U.t_ha)
+    @Model.is_required(
+        'biomass', U.t_ha, model_hints=['crop'], unique=True, in_tree=True
+    )
     def bmt(self) -> Requirement:
         r"""
-        RQ - ``'biomass'`` from model with id ``'crop'``
+        required quantity
 
         :math:`c_{\textrm{bm},k}\ [\frac{t}{ha}]`
 
@@ -138,10 +87,13 @@ class Roots(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('heat_unit_index', 'crop.development', U.none)
+    @Model.is_required(
+        'heat_unit_index', U.none, model_hints=['development'], 
+        unique=True, in_tree=True
+    )
     def hui(self) -> Requirement:
         r"""
-        RQ - ``'heat_unit_index'`` from model with id ``'crop.development'``
+        required quantity
 
         :math:`c_{\textrm{D-hui},k}\ [\ ]`
 
@@ -149,7 +101,10 @@ class Roots(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('rooting_depth_max', 'zone.soil', U.m)
+    @Model.is_required(
+        'rooting_depth_max', U.m, model_hints=['soil'], 
+        unique=True, in_tree=False
+    )
     def rdmax(self) -> Requirement:
         r"""
         RQ - ``'rooting_depth_max'`` from model with id ``'zone.soil'``

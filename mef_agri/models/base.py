@@ -1,5 +1,4 @@
 import functools
-import inspect
 from datetime import date
 import numpy as np
 
@@ -151,6 +150,9 @@ class Model(object):
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
         self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
         self._cgixs:dict = {}
+        self._ifcls:str = None  # name of the class representing the interface
+        self._ifmdl:str = None  # name of the module containing interface-class
+        self._defmdl:str = None  # name of the module containing defaults
 
         kwas = list(kwargs.keys())
         # case 1: only `model_name` is specified by the user/developer in the
@@ -202,6 +204,64 @@ class Model(object):
         :rtype: dict
         """
         return self._requ
+
+    @property
+    def DEFPARAMS(self) -> str:
+        """
+        :return: name of the variable/dictionary in :func:`defaults_module` containing default values for parameters
+        :rtype: str
+        """
+        return 'default_parameters'
+
+    @property
+    def INITSTATES(self) -> str:
+        """
+        :return: name of the variable/dictionary in :func:`defaults_module` containing default values for initial states
+        :rtype: str
+        """
+        return 'initial_states'
+
+    @property
+    def defaults_module(self) -> str:
+        """
+        settable
+
+        :return: module containing :func:`DEFPARAMS` and :func:`INITSTATES`
+        :rtype: str
+        """
+        return self._defmdl
+
+    @defaults_module.setter
+    def defaults_module(self, defmdl):
+        self._defmdl = defmdl
+
+    @property
+    def interface_class(self) -> str:
+        """
+        settable
+
+        :return: name of the class representing the interface
+        :rtype: str
+        """
+        return self._ifcls
+
+    @interface_class.setter
+    def interface_class(self, ifcls):
+        self._ifcls = ifcls
+
+    @property
+    def interface_module(self) -> str:
+        """
+        settable
+
+        :return: name of the module containing :func:`interface_class`
+        :rtype: str
+        """
+        return self._ifmdl
+
+    @interface_module.setter
+    def interface_module(self, ifmdl):
+        self._ifmdl = ifmdl
     
     @property
     def qdefs(self) -> dict:
@@ -536,7 +596,8 @@ class Model(object):
             parent_id:str|None=None,
             parent_hints:str|list[str]|None=None,
             parent_constraint:int|None=None,
-            unique:bool=True
+            unique:bool=True,
+            in_tree:bool=True
         ):
         """
         Decorator to add required quantities which are part of another model in 
@@ -570,6 +631,8 @@ class Model(object):
         :type parent_constraint: int | None, optional
         :param unique: flag to indicate if a unique model containing ``qname`` is required, defaults to False
         :type unique: bool, optional
+        :param in_tree: flag to indicate that corresponding model should only be searched in the same model-tree, defaults to True
+        :type in_tree: bool, optional
         """
         def decorator_requ(func):
             @functools.wraps(func)

@@ -6,6 +6,9 @@ from .project.tab import ProjectTab
 from .data.tab import DataTab
 from .tasks.tab import TasksTab
 from .zoning.tab import ZoningTab
+from .setup.tab import SetupTab
+from .eval.tab import EvalTab
+from .results.tab import ResultsTab
 from .conn.server import Messages
 from .map import MapView
 
@@ -35,6 +38,9 @@ class _TEXT:
     TAB_DATA = 'data'
     TAB_TASK = 'tasks'
     TAB_ZONE = 'zoning'
+    TAB_SETUP = 'setup'
+    TAB_EVAL = 'evaluation'
+    TAB_RESULTS = 'results'
 
 
 class MainWindow(QWidget):
@@ -58,10 +64,16 @@ class MainWindow(QWidget):
         self._tab_data = DataTab(self, self._store)
         self._tab_task = TasksTab(self, self._store)
         self._tab_zone = ZoningTab(self, self._store)
+        self._tab_setup = SetupTab(self, self._store)
+        self._tab_eval = EvalTab(self, self._store)
+        self._tab_results = ResultsTab(self, self._store)
         self._tabs.addTab(self._tab_prj, _TEXT.TAB_PRJ)
         self._tabs.addTab(self._tab_data, _TEXT.TAB_DATA)
         self._tabs.addTab(self._tab_task, _TEXT.TAB_TASK)
         self._tabs.addTab(self._tab_zone, _TEXT.TAB_ZONE)
+        self._tabs.addTab(self._tab_setup, _TEXT.TAB_SETUP)
+        self._tabs.addTab(self._tab_eval, _TEXT.TAB_EVAL)
+        self._tabs.addTab(self._tab_results, _TEXT.TAB_RESULTS)
 
         # final ui stuff
         self._l.addWidget(self._tabs, 1)

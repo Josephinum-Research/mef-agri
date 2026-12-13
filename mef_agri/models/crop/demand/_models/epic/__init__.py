@@ -1,107 +1,16 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
-from ....farming.crops import Crops
-from ....evaluation.stats_utils import DISTRIBUTIONS
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
+from .....tree import SearchConstraint as SC
 
 
 class Demand(Model):
-    DEFAULT_PARAM_VALUES = {
-        Crops.Maize.NAME: {
-            'ncoeff1': {
-                'value': 0.044,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff2': {
-                'value': 0.0164,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff3': {
-                'value': 0.0128,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.0005
-                }
-            }
-        },
-        Crops.WinterWheat.NAME: {
-            'ncoeff1': {
-                'value': 0.06,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff2': {
-                'value': 0.0231,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff3': {
-                'value': 0.0134,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.0005
-                }
-            }
-        },
-        Crops.WinterBarley.NAME: {
-            'ncoeff1': {
-                'value': 0.06,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff2': {
-                'value': 0.0231,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff3': {
-                'value': 0.013,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.0005
-                }
-            }
-        },
-        Crops.Soybean.NAME: {
-            'ncoeff1': {
-                'value': 0.0524,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff2': {
-                'value': 0.032,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.002
-                }
-            },
-            'ncoeff3': {
-                'value': 0.0286,
-                'distr': {
-                    'distr_id': DISTRIBUTIONS.GAMMA_1D,
-                    'std': 0.0005
-                }
-            }
-        }
-    }
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        from .defaults import default_parameters
+        self.defaults_module = default_parameters.__module__
 
     @Model.is_quantity(Q.ROUT, U.mm_day)
     def water(self) -> np.ndarray:
@@ -180,10 +89,13 @@ class Demand(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('transpiration_pot', 'zone.soil.surface.evapotranspiration', U.mm_day)
+    @Model.is_required(
+            'transpiration_pot', U.mm_day, model_hints=['soil', 'surface'],
+            unique=True, in_tree=False
+        )
     def transpiration_pot(self) -> Requirement:
         r"""
-        RQ - ``'transpiration_pot'`` from model with id ``'zone.soil.surface.evapotranspiration'``
+        required quantity
 
         :math:`s_{\textrm{W-tp},s,k}\ [\frac{mm}{day}]`
 
@@ -191,10 +103,13 @@ class Demand(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('heat_unit_index', 'crop.development', U.frac)
+    @Model.is_required(
+            'heat_unit_index', U.frac, model_hints=['development'], 
+            unique=True, in_tree=True
+        )
     def hui(self) -> Requirement:
         r"""
-        RQ - ``'heat_unit_index'`` from model with id ``'crop.development'``
+        required quantity
 
         :math:`c_{\textrm{D-hui},k}\ [\ ]`
 
@@ -202,10 +117,13 @@ class Demand(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass', 'crop', U.t_ha)
+    @Model.is_required(
+            'biomass', U.t_ha, model_constraint=SC.Constraints.NEAREST_UP,
+            unique=True, in_tree=True
+        )
     def bmt(self) -> Requirement:
         r"""
-        RQ - ``'biomass'`` from model with id ``'crop'``
+        required quantity
 
         :math:`c_{\textrm{bm},k}\ [\frac{t}{ha}]`
 
@@ -213,10 +131,13 @@ class Demand(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('nitrogen_sum', 'crop.uptake', U.kg_ha)
+    @Model.is_required(
+            'nitrogen_sum', U.kg_ha, model_hints=['uptake'], unique=True, 
+            in_tree=True
+        )
     def nsum(self) -> Requirement:
         r"""
-        RQ - ``'nitrogen_sum'`` from model with id ``'crop.uptake'``
+        required quantity
 
         :math:`c_{\textrm{N-ups},k}\ [\frac{kg}{ha}]`
 

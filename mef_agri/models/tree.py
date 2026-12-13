@@ -18,61 +18,87 @@ class SearchConstraint(object):
 
     """
     class Constraints(object):
-        @property
-        def NEAREST(self) -> int:
-            """
-            :return: combines :func:`NEAREST_ANCESTOR` and :func:`NEAREST_CHILD` and returns the closer one to :func:`SearchConstraint.node`
-            :rtype: int
-            """
-            return 0
-
-        @property
-        def NEAREST_ANCESTOR(self) -> int:
-            """
-            :return: search for the nearest ancestor in the model-tree
-            :rtype: int
-            """
-            return 1
-
-        @property
-        def NEAREST_CHILD(self) -> int:
-            """
-            :return: search for the nearest child in the model-tree
-            :rtype: int
-            """
-            return 2
+        DOWNSTREAM_ = 0
+        UPSTREAM_ANCESTORS_ = 1
+        UPSTREAM_ = 2
+        UPSTREAM_ALL_ = 3
+        NEAREST_DOWN_ = 4
+        NEAREST_UP_ = 5
+        NEAREST_ = 6
 
         @property
         def DOWNSTREAM(self) -> int:
             """
-            :return: screen all downstream/child models
+            Screen all downstream/child models.
+        
+            :return:  class-variable ``Constraints.DOWNSTREAM_``
             :rtype: int
             """
-            return 3
+            return self.DOWNSTREAM_
 
         @property
         def UPSTREAM_ANCESTORS(self) -> int:
             """
-            :return: screen all ancestors
+            Screen all ancestors.
+
+            :return: class-variable ``Constraints.UPSTREAM_ANCESTORS_``
             :rtype: int
             """
-            return 4
+            return self.UPSTREAM_ANCESTORS_
+
+        @property
+        def UPSTREAM(self) -> int:
+            """
+            Screen all nodes "above" a specified starting node, i.e. all node 
+            with level-index lower than that of the starting node
+
+            :return: class-variable ``Contraints.UPSTREAM_``
+            :rtype: int
+            """
+            return self.UPSTREAM_
 
         @property
         def UPSTREAM_ALL(self) -> int:
             """
-            :return: screen all upstream models, i.e. screen the ancestors and all their childs to the same level as :func:`SearchConstraint.node`
+            Screen all upstream models and all their childs
+
+            :return: class-variable ``Constraints.UPSTREAM_ALL_``
             :rtype: int
             """
-            return 5
+            return self.UPSTREAM_ALL_
 
         @property
-        def NEAREST_ALL(self) -> int:
+        def NEAREST_DOWN(self) -> int:
             """
-            :return: search for the nearest model in the whole model-tree
+            Search for the nearest child in the model-tree.
+
+            :return: class-variable ``Constraints.NEAREST_DOWN_``
             :rtype: int
             """
-            return 6
+            return self.NEAREST_CHILD_
+
+
+        @property
+        def NEAREST(self) -> int:
+            """
+            Combines :func:`NEAREST_DOWN` and :func:`NEAREST_UP` and 
+            returns the closer one to :func:`SearchConstraint.node`.
+
+            :return: class-variable ``Constraints.NEAREST_``
+            :rtype: int
+            """
+            return self.NEAREST_
+
+        @property
+        def NEAREST_UP(self) -> int:
+            """
+            Search for the nearest model in the tree except the downstream 
+            models of the starting node.
+
+            :return: class-variable ``Constraints.NEAREST_UP_``
+            :rtype: int
+            """
+            return self.NEAREST_ALL_
 
     def __init__(self):
         self._n:str = None
@@ -102,82 +128,71 @@ class SearchConstraint(object):
     def constraint(self, constr):
         self._c = constr
 
-    def find(self, tree:ModelTree, candidates:list[str]) -> list[str]:
-        ncs = (
-            self.Constraints.NEAREST, self.Constraints.NEAREST_ANCESTOR,
-            self.Constraints.NEAREST_CHILD
-        )
-        notimpl = (self.Constraints.NEAREST_ALL, self.Constraints.UPSTREAM_ALL)
+    def find(self, tree:ModelTree, candidates:list[str]) -> list[str]|None:
+        def get_nearest(idir:str):
+            ms, cs = self._loop(tree, candidates, idir)
+            if not ms:
+                mids, count = None, None
+            else:
+                count = min(cs)
+                mids = [ms[ix] for ix in range(len(cs)) if cs[ix] == count]
+            return mids, count
 
-        if self.constraint in ncs:
+        ncs = (
+            self.Constraints.NEAREST_DOWN_, self.Constraints.NEAREST_UP_,
+            self.Constraints.NEAREST_
+        )
+        scs = {
+            str(self.Constraints.DOWNSTREAM_): tree.IDIR_DOWN, 
+            str(self.Constraints.UPSTREAM_): tree.IDIR_UP,
+            str(self.Constraints.UPSTREAM_ANCESTORS_): tree.IDIR_UP_ANC, 
+            str(self.Constraints.UPSTREAM_ALL_): tree.IDIR_UP_ALL
+        }
+
+        constr = str(self.constraint)
+        if constr in scs.keys():
+            return self._loop(tree, candidates, scs[constr])[0]
+        elif self.constraint in ncs:
             c1 = self.constraint in (
-                self.Constraints.NEAREST_CHILD, self.Constraints.NEAREST
+                self.Constraints.NEAREST_DOWN_, self.Constraints.NEAREST_
             )
             c2 = self.constraint in (
-                self.Constraints.NEAREST_ANCESTOR, self.Constraints.NEAREST
+                self.Constraints.NEAREST_UP_, self.Constraints.NEAREST_
             )
             if c1:
-                mdown, cdown = self._find_down(tree, candidates, nearest=True)
-                if self.constraint == self.Constraints.NEAREST_CHILD:
-                    return mdown
+                mids_down, c_down = get_nearest(tree.IDIR_DOWN)
+                if self.constraint == self.Constraints.NEAREST_DOWN_:
+                    return mids_down
             if c2:
-                mup, cup = self._find_up_anc(tree, candidates, nearest=True)
-                if self.constraint == self.Constraints.NEAREST_ANCESTOR:
-                    return mup
-            # Constraints.NEAREST has been chosen
-            if cdown < cup:
-                return mdown
-            elif cdown > cup:
-                return mup
+                mids_up, c_up = get_nearest(tree.IDIR_UP_ALL)
+                if self.constraint == self.Constraints.NEAREST_UP_:
+                    return mids_up
+            if c_down < c_up:
+                return mids_down
+            elif c_down > c_up:
+                return mids_up
             else:
-                return mdown + mup
-
-        elif self.constraint == self.Constraints.DOWNSTREAM:
-            return self._find_down(tree, candidates)[0]
-        elif self.constraint == self.Constraints.UPSTREAM_ANCESTORS:
-            return self._find_up_anc(tree, candidates)[0]
-        elif self.constraint in notimpl:
-            msg = 'No search algorithm currently implemented for constraints: '
-            msg += ', '.join([con.__name__ for con in notimpl])
-            raise NotImplementedError(msg)
+                return mids_down + mids_up
         else:
             msg = 'Provided value for `SearchConstraint.constraint` is invalid!'
             raise ValueError(msg)
 
-    def _find_up_anc(
-            self, tree:ModelTree, candidates:list[str], nearest:bool=False
-        ) -> tuple[list[str], int]:
+    def _loop(
+            self, tree:ModelTree, candidates:list[str], idir:str,
+        ) -> tuple[list[str], list[int]]:
         t = deepcopy(tree)
-        t.iteration_direction = t.IDIR_UP
         t.iteration_start = self.node
-        
-        ret, count = [], 0
-        for model in t:
-            count += 1
-            if model.model_id in candidates:
-                ret.append(model.model_id)
-                if nearest:
-                    break
-        return ret, count
+        t.iteration_order = t.IORDER_H
+        t.iteration_direction = idir
 
-    def _find_down(
-            self, tree:ModelTree, candidates:list[str], nearest:bool=False
-        ) -> tuple[list[str], int]:
-        t = deepcopy(tree)
-        t.iteration_direction = t.IDIR_DOWN
-        t.iteration_start = self.node
-        t.iteration_order = t.IORDER_HORIZONTAL
-
-        ret, count = [], None
-        nlvl, finish_lvl = t.get_level(self.node), None
+        ret, count = [], []
+        nlvl = tree.get_level(self.node)
         for model in t:
-            if (finish_lvl is not None) and (t.iteration_level > finish_lvl):
-                break
-            if model.model_id in candidates:
-                count = t.iteration_level - nlvl
-                ret.append(model.model_id)
-                if nearest:
-                    finish_lvl = t.iteration_level
+            mid = model.model_id
+            if mid in candidates:
+                ret.append(mid)
+                anclvl = tree.get_level(tree.common_ancestor_id(self.node, mid))
+                count.append((anclvl - nlvl) + (anclvl - tree.get_level(mid)))
         return ret, count
 
 
@@ -235,19 +250,28 @@ class ModelTree(object):
     iterated tree-node.
     The starting point/node can be set with :func:`iteration_start` which is 
     the top-level model per default.
-    If it is another model in the tree, the "iteration-direction" matters.
-    There are two possibilities
+    If it is another model in the tree, the "iteration-direction" matters
 
-    * ModelTree.IDIR_DOWN (default) - loop everything below the starting node
-    * ModelTree.IDIR_UP - loop only the direct ancestors of the starting node (i.e. side-branches are not looped)
+    * :func:`IDIR_DOWN`
+    * :func:`IDIR_UP_ANC`
+    * :func:`IDIR_UP`
+    * :func:`IDIR_UP_ALL`
+
+    The order of iteration can be 
+
+    * :func:`IORDER_H`
+    * :func:`IORDER_V`
 
     :param model: root/top-level model in the tree
     :type model: :class:`mef_agri.models.base.Model`
     """
-    IDIR_DOWN = 'down'
-    IDIR_UP = 'up'
-    IORDER_HORIZONTAL = 'horizontal'
-    IORDER_VERTICAL = 'vertical'
+    IDIR_DOWN_ = 'down'
+    IDIR_UP_ANC_ = 'up_anc'
+    IDIR_UP_ = 'up'
+    IDIR_UP_ALL_ = 'up_all'
+    IORDER_H_ = 'horizontal'
+    IORDER_V_ = 'vertical'
+
 
     def __init__(self, model) -> None:
         # class private variables
@@ -257,21 +281,148 @@ class ModelTree(object):
         }}
         self._nps:int = None
         self._conn:dict = {}
-        self._sbr:dict = {}
+        self._info:dict = {}
+        self._idslvl:dict[str, list[str]] = None
 
         # iterator variables
         self._istart:str = None
         self._inext:str = None
         self._iall:bool = None
         self._idir:str = self.IDIR_DOWN
-        self._iorder:str = self.IORDER_VERTICAL
+        self._iorder:str = self.IORDER_V_
         self._iconn:bool = True
         self._ioix:int = None
         self._itix:int = None
         self._ipchilds:list[list[str]] = None
         self._itrees:list[ModelTree] = None
         self._ilvl:int = None
+        self._iparents:dict[str, str] = None
+        self._idowntree:ModelTree = None
+        self._idownix:int = None
+        self._il1ix:int = None
+        self._il2ix:int = None
+        self._igodown:bool = None
 
+    ############################################################################
+    # Properties representing class-variables
+    @property
+    def IDIR_DOWN(self) -> str:
+        """
+        Loop everything below starting node :func:`iteration_start`
+
+        :return: class-variable ``ModelTree.IDIR_DOWN_``
+        :rtype: str
+        """
+        return self.IDIR_DOWN_
+
+    @property
+    def IDIR_UP_ANC(self) -> str:
+        """
+        Loop only direct ancestors of starting node :func:`iteration_start`
+
+        :return: class-variable ``ModelTree.IDIR_UP_ANC_``
+        :rtype: str
+        """
+        return self.IDIR_UP_ANC_
+
+    @property
+    def IDIR_UP_ALL(self) -> str:
+        """
+        Loop every node above starting node :func:`iteration_start` and all 
+        their childs (i.e. whole tree except childs of statrtin node).
+
+        :return: class-variable ``ModelTree.IDIR_UP_ALL_``
+        :rtype: str
+        """
+        return self.IDIR_UP_ALL_
+
+    @property
+    def IDIR_UP(self) -> str:
+        """
+        Loop every node above starting node :func:`iteration_start` (i.e. all 
+        nodes which tree-level is lower than that of the starting node).
+
+        :return: class-variable ``ModelTree.IDIR_UP``
+        :rtype: str
+        """
+        return self.IDIR_UP_
+
+    @property
+    def IORDER_H(self) -> str:
+        """
+        
+        * if :func:`iteration_direction` == :func:`IDIR_DOWN`
+
+            1. ``'m1'`` 
+            2. ``'m1.mX1'`` - ``'m1.mXn'`` 
+            3. ``'m1.mX1.mY1'`` to ``'m1.mX1.mYn'``
+            4. ``'m1.mX2.mY1'`` to ``'m1.mX2.mYn'``
+            5 ...
+            6. ``'m1.mXn.mY1'`` to ``'m1.mXn.mYn'``
+            7. ...
+
+        * elif :func:`iteration_direction` IN (:func:`IDIR_UP`, :func:`IDIR_UP_ALL`)
+
+            1. starting node - ``'m1.mX1.mY1'``
+            2. ``'m1.mX1'`` - ``'m1.mXn'``
+            3. ``'m1'``
+            4. finished if :func:`iteration_direction` == :func:`IDIR_UP` else proceed
+            5. ``'m1.mX1.mY2'`` - ``'m1.mX1.mYn'``
+            6. ``'m1.mX2.mY1'`` - ``'m1.mX2.mYn'``
+            7. ...
+            8. ``'m1.mX1.mY2.mZ1'`` - ``'m1.mX1.mY2.mZn'``
+            9. ...
+            10. ``'m1.mX2.mYn.mZ1'`` - ``'m1.mX2.mYn.mZn'``
+            11. ...
+
+        * elif :func:`iteration_direction` == :func:`IDIR_UP_ANC`
+
+            * no effect
+
+        :return: class-variable ``ModelTree.IORDER_H_``
+        :rtype: str
+        """
+        return self.IORDER_H_
+
+    @property
+    def IORDER_V(self) -> str:
+        """
+
+        * if :func:`iteration_direction` == :func:`IDIR_DOWN`
+        
+        1. ``'m1'``
+        2. ``'m1.mX1'``
+        3. ``'m1.mX1.mY1'``
+        4. ...
+        5. ``'m1.mX2'``
+        6. ``'m1.mX2.mY1'``
+        7. ...
+
+        * elif :func:`iteration_direction` IN (:func:`IDIR_UP`, :func:`IDIR_UP_ALL`)
+        
+            1. starting node - ``'m1.mX1.mY1'``
+            2. ``'m1.mX1'``
+            3. ``'m1'``
+            4. same as :func:`iteration_start` == ``'m1'`` `iteration_direction` == :func:`IDIR_DOWN` except ``'m1.mX1'`` and its childs
+
+                * if `iteration_direction` == :func:`IDIR_UP` - stop iteration of downstream models at one level above ``'m1.mX1.mY1'``
+                * elif `iteration_direction` == :func:`IDIR_UP_ALL` - iterate each side-branch down to the leaves/bottom
+
+            5. same as :func:`iteration_start` == ``'m1'.mX1`` `iteration_direction` == :func:`IDIR_DOWN` except ``'m1.mX1.mY1'`` and its childs
+            6. finished
+
+        
+        * elif :func:`iteration_direction` == :func:`IDIR_UP_ANC`
+        
+            * no effect
+
+        :return: class-variable ``ModelTree.IORDER_V_``
+        :rtype: str
+        """
+        return self.IORDER_V_
+
+    ############################################################################
+    # iteration properties
     @property
     def iteration_start(self) -> str:
         """
@@ -297,9 +448,9 @@ class ModelTree(object):
         """
         settable
 
-        Set the iteration-direction (and order), see class-variables starting 
+        Set the iteration-direction (and order), see properties starting 
         with ``IDIR_``.
-        Default is ``ModelTree.IDIR_DOWN``.
+        Default is ``ModelTree.IDIR_DOWN_``.
 
         :return: the direction (and order) of iteration from :func:`iteration_start`
         :rtype: str
@@ -315,27 +466,7 @@ class ModelTree(object):
         """
         settable
 
-        Set the order when iterating the downstream models in the tree.
-
-        * ModelTree.IORDER_HORIZONTAL - models will be iterated "level-wise" 
-        
-            1. ``'m1'`` 
-            2. ``'m1.mX1'`` - ``'m1.mXn'`` 
-            3. ``'m1.mX1.mY1'`` to ``'m1.mX1.mYn'``
-            4. ``'m1.mX2.mY1'`` to ``'m1.mX2.mYn'``
-            5 ...
-            6. ``'m1.mXn.mY1'`` to ``'m1.mXn.mYn'``
-            7. ...
-
-        * ModelTree.IORDER_VERTICAL - models will be iterated "branch-wise"
-
-            1. ``'m1'``
-            2. ``'m1.mX1'``
-            3. ``'m1.mX1.mY1'``
-            4. ...
-            5. ``'m1.mX2'``
-            6. ``'m1.mX2.mY1'``
-            7. ...
+        Set the order when iterating models in the tree.
 
         :return: the order of iteration, ``'horizontal'`` => level-wise or ``'vertical'`` => branch-wise
         :rtype: str
@@ -367,6 +498,16 @@ class ModelTree(object):
         :rtype: int
         """
         return self._ilvl
+
+    ############################################################################
+    # other properties
+    @property
+    def extra_infos(self) -> dict:
+        """
+        :return: dictionary which contains extra information about the model-tree and its contained models
+        :rtype: dict
+        """
+        return self._info
 
     @property
     def n_particles(self) -> int:
@@ -414,6 +555,21 @@ class ModelTree(object):
         :rtype: list[str]
         """
         return list(self._tree.keys())
+
+    @property
+    def model_ids_levelwise(self) -> dict[str, list[str]]:
+        """
+        :return: dictionary containing model-ids per level -> keys are the level-integers as string, values are lists with corresponding ids
+        :rtype: dict[str, list[str]]
+        """
+        if self._idslvl is None:
+            self._idslvl = {}
+            for mid in self.tree_dict.keys():
+                lvl = self.get_level(mid)
+                if not str(lvl) in self._idslvl.keys():
+                    self._idslvl[str(lvl)] = []
+                self._idslvl[str(lvl)].append(mid)
+        return self._idslvl
     
     @property
     def models(self) -> list:
@@ -440,6 +596,16 @@ class ModelTree(object):
             ret.append(entry['ref'])
         return ret
 
+    @property
+    def connected_trees(self) -> dict:
+        """
+        :return: dictionary containing references to connected model-trees (values) and keys are the corresponding :func:`toplevel_model_id`
+        :rtype: dict
+        """
+        return self._conn
+
+    ############################################################################
+    # methods
     def extend_model_tree(
             self, parent_model_id:str, child_model_name:str
         ) -> str:
@@ -545,7 +711,27 @@ class ModelTree(object):
                     return tree._tree[model_id]['ref']
 
     def get_level(self, model_id:str) -> int:
+        if not '.' in model_id:
+            return 1
         return len(model_id.split('.'))
+
+    def common_ancestor_id(self, mid1:str, mid2:str) -> str:
+        if mid1 in mid2:
+            return mid1
+        if mid2 in mid1:
+            return mid2
+
+        lvl1, lvl2 = self.get_level(mid1), self.get_level(mid2)
+        tree = deepcopy(self)
+        if lvl1 <= lvl2:
+            tree.iteration_start = mid1
+        else:
+            tree.iteration_start = mid2
+        tree.iteration_direction = tree.IDIR_UP_ANC
+
+        for model in tree:
+            if (model.model_id in mid1) and (model.model_id in mid2):
+                return model.model_id
                 
     def has_model(self, model_id:str) -> bool:
         """
@@ -698,6 +884,15 @@ class ModelTree(object):
         calls all methods which represent a condition (see 
         :func:`mef_agri.models.base.Model.is_condition`)
 
+        Caution has to be taken when using this method with connected trees 
+        which may not be permanently available (i.e. trees of crop models).
+        In the evaluation, still ``RequirementErrors`` can appear if no crop is 
+        currently sown.
+        In the implemented models either use 
+        :func:``mef_agri.models.crop_rotation.CropRotation.crop_present`` or use 
+        a try-except block with :class:`mef_agri.model.requ.RequirementError` to
+        handle such cases.
+        
         :param ignore_connected: indicator if models from connected trees should be ignored
         :type ignore_connected: bool
         """
@@ -752,8 +947,11 @@ class ModelTree(object):
             del tree._conn[self._toplvl]
 
     def find_model_ids_by_hints(
-            self, hints:list[str], exclude_connected_trees:bool=False,
-            constraint:SearchConstraint|None=None
+            self, 
+            hints:list[str], 
+            exclude_connected_trees:bool=False,
+            constraint:SearchConstraint|None=None, 
+            tree_id:str|None=None
         ) -> DataFrame:
         """
         Find models in the model-tree (and connected trees, depending on 
@@ -772,6 +970,8 @@ class ModelTree(object):
         :type exclude_connected_trees: bool, optional
         :param constraint: additional search constraint to narrow down the possible models, defaults to None
         :type constraint: SearchConstraint | None, optional
+        :param tree_id: id/key of the tree in :func:`connected_trees`
+        :type tree_id: str | None, optional
         :return: possible candidates which match (to a certain extent) with the provided ``hints`` and ``constraint`` (if provided)
         :rtype: pandas.DataFrame
         :raises ValueError: if no model-id can be found which matches with any of the provided ``hints``
@@ -811,16 +1011,23 @@ class ModelTree(object):
 
         self.iteration_direction = self.IDIR_DOWN
         self.iteration_order = self.IORDER_HORIZONTAL
-        if exclude_connected_trees:
-            self.iterate_connected_trees = False
-        itrees = [self,]
-        if self.iterate_connected_trees:
-            itrees += list(self._conn.values())
+
         candidates, maxmatches = [], 0
-        for tree in itrees:
+        if tree_id is not None:
+            tree = \
+                self if self.toplevel_model_id == tree_id else \
+                self._conn[tree_id]
             candidates, maxmatches = loop_candidate(
                 tree, tree.toplevel_model_id, candidates, maxmatches
             )
+        else:
+            itrees = [self,]
+            if not exclude_connected_trees:
+                itrees += list(self._conn.values())
+            for tree in itrees:
+                candidates, maxmatches = loop_candidate(
+                    tree, tree.toplevel_model_id, candidates, maxmatches
+                )
         if len(candidates) == 0:
             msg = 'No model-id could be found which matches any of the '
             msg += 'provided ``hints``!'
@@ -842,12 +1049,13 @@ class ModelTree(object):
     def find_model_id_in_group(
             self, 
             group_name:str,
-            position_in_group:int,
+            position_in_group:int|None=None,
             parent_id:str|None=None,
             parent_hints:list[str]|None=None,
             parent_constraint:SearchConstraint|None=None,
-            exclude_connected_trees:bool=False
-        ) -> str:
+            exclude_connected_trees:bool=False,
+            tree_id:str|None=None
+        ) -> str|list[str]:
         """
         Find a model-id which is contained in a group of a parent-model.
         This method is useful when the model-id of of such a child-model is not 
@@ -858,11 +1066,13 @@ class ModelTree(object):
         In such a case, the model-developer should add these child-models 
         appropriately into groups when using the 
         :func:`mef_agri.models.base.Model.is_child_model` decorator.
+        If ``position_in_group`` is not provided, all model-ids in the group 
+        will be returned.
 
         :param group_name: name of the group (must not match exactly but can also be part of the correct group-name)
         :type group_name: str
-        :param position_in_group: position/index of the desired model in the group
-        :type position_in_group: int
+        :param position_in_group: position/index of the desired model in the group, defaults to None
+        :type position_in_group: int, optional
         :param parent_id: model-id of the parent containing the group, defaults to None
         :type parent_id: str | None, optional
         :param parent_hints: hints to find the model-id of the parent containing the group, defaults to None
@@ -871,11 +1081,13 @@ class ModelTree(object):
         :type parent_constraint: SearchConstraint | None, optional
         :param exclude_connected_trees: flag to indicate if connected trees should be screened, defaults to False
         :type exclude_connected_trees: bool, optional
+        :param tree_id: id/key of the tree in :func:`connected_trees`
+        :type tree_id: str | None, optional
         :raises ValueError: if both, ``parent_id`` and ``parent_hints`` are not provided
         :raises ValueError: if no unique model-id could be determined from ``parent_hints``
         :raises ValueError: if the provided group name is not present in the grop of the parent-model
-        :return: model-id of the desired model
-        :rtype: str
+        :return: model-id(s) of the desired model
+        :rtype: str | list[str]
         """
         if (parent_id is None) and (parent_hints is None):
             msg = 'Either provide `parent_id` or `parent_hints`! Otherwise '
@@ -885,7 +1097,7 @@ class ModelTree(object):
         if (parent_id is None) and (parent_hints is not None):
             cs = self.find_model_ids_by_hints(
                 parent_hints, exclude_connected_trees=exclude_connected_trees,
-                constraint=parent_constraint
+                constraint=parent_constraint, tree_id=tree_id
             )
             cmax = cs[cs['score'] == cs.idxmax()['score']]
             if len(cmax) > 1:
@@ -904,8 +1116,13 @@ class ModelTree(object):
             msg = f'Provided group-name `{group_name}` is not present in '
             msg += f'the child-groups of\n`{parent_id}`!'
             raise ValueError(msg)
-        cname = pmdl.child_model_groups[gname][position_in_group]
-        return pmdl + '.' + cname
+        if position_in_group is None:
+            return [
+                pmdl + '.' + cname for cname in pmdl.child_model_groups[gname]
+            ]
+        else:
+            cname = pmdl.child_model_groups[gname][position_in_group]
+            return pmdl + '.' + cname
 
     def find_model_ids_by_quantity(
             self, 
@@ -915,6 +1132,7 @@ class ModelTree(object):
             model_hints:str|list[str]|None=None, 
             constraint:SearchConstraint|None=None,
             get_multiple_candidates:bool=True,
+            tree_id:str=None
         ) -> list[str]:
         """
         Find ids of models which contain the provided quantity with name 
@@ -932,22 +1150,29 @@ class ModelTree(object):
         :param constraint: constraint to narrow down possible candidate-models, defaults to None
         :type constraint: SearchConstraint | None, optional
         :param get_multiple_candidates: flag to indicate if it is ok when there are multiple candidate-models, defaults to True
+        :param tree_id: id/key of the tree in :func:`connected_trees`
+        :type tree_id: str | None, optional
         :type get_multiple_candidates: bool, optional
         :raises ValueError: if no model can be found with the provided input
         :raises ValueError: if multiple models have been found but only one is required (i.e. when ``get_multiple_candidates=False``)
         :return: ids of candidate-models
         :rtype: list[str]
         """
+        
+
         if model_hints is not None:
             candidates = self.find_model_ids_by_hints(
                 model_hints, exclude_connected_trees=exclude_connected_trees,
-                constraint=constraint
+                constraint=constraint, tree_id=tree_id
             )['model_id'].values.tolist()
         else:
-            if exclude_connected_trees:
-                candidates = self.model_ids_intern
+            if tree_id is not None:
+                candidates = self._conn[tree_id].model_ids_intern
             else:
-                candidates = self.model_ids
+                if exclude_connected_trees:
+                    candidates = self.model_ids_intern
+                else:
+                    candidates = self.model_ids
 
         # filter candidates if they contain `qname` with appropriate unit conv.
         candidates = [
@@ -972,10 +1197,41 @@ class ModelTree(object):
             msg + '- \n'.join(candidates)
             raise ValueError(msg)
 
+    def find_tree_by_extra_info(self, info:dict) -> str:
+        """
+        Find a tree which :func:`extra_infos` matches ``infos``.
+
+        :param info: information which should be checked/matched with :func:`extra_infos`
+        :type info: dict
+        :return: id/toplevel-model-id of the tree
+        :rtype: str
+        """
+        def check_tree(tree:ModelTree, candidates:list[str]) -> list[str]:
+            for key, val in info.items():
+                if (
+                    (key in tree.extra_infos.keys()) and 
+                    (val == tree.extra_infos[key])
+                ):
+                    candidates.append(tree.toplevel_model_id)
+            return candidates
+        candidates = check_tree(self, candidates)
+        for tree in self._conn.values():
+            candidates = check_tree(tree, candidates)
+        if not candidates:
+            msg = 'Could not find a tree which satisfies ``infos``!'
+            raise ValueError(msg)
+        elif len(candidates) > 1:
+            msg = 'Could not find a tree which uniquely satisfies ``infos``!'
+        else:
+            return candidates[0]
+
+    ############################################################################
+    # iteration implementation
     def __iter__(self):
         self._ipchilds = []
         if self.iteration_start is None:
             self._iall = True
+            self.iteration_start = self.toplevel_model_id
             self._inext = self.toplevel_model_id
         else:
             self._iall = False
@@ -983,34 +1239,84 @@ class ModelTree(object):
         self._itix = 0
         self._itrees = [self,]
         if self.iterate_connected_trees:
-            self._itrees += list(self._conn.values())
-        if self.iteration_order == self.IORDER_HORIZONTAL:
+            for tree in self._conn.values():
+                self._itrees.append(deepcopy(tree))
+        if self.iteration_order == self.IORDER_H:
             self._ioix = 0
-        elif self.iteration_order == self.IORDER_VERTICAL:
+        elif self.iteration_order == self.IORDER_V:
             self._ioix = -1
+
+        upstr = (self.IDIR_UP_ANC, self.IDIR_UP, self.IDIR_UP_ALL)
+        if self.iteration_direction in upstr:
+            self._iparents = {}
+            if self.iteration_order == self.IORDER_H:
+                self._igodown = False
+                self._il1ix = self.get_level(self.iteration_start) - 1
+                self._il2ix = 0
+            elif self.iteration_order == self.IORDER_V:
+                self._idowntree = None
+                self._idownix = 1
         return self
 
     def __next__(self):
+        ########################################################################
+        # internal functions
+        def _next_iupv():
+            try:
+                self._inext = self._idowntree.__next__().model_id
+            except StopIteration:
+                self._inext = None
+                self._idownix += 1
+            while True:
+                if self._inext is None:
+                    break
+                c5 = self._iparents[str(self._idownix + 1)] in self._inext
+                c6 = self.iteration_direction == self.IDIR_UP
+                c7 = self._idowntree.iteration_level >= startlvl
+                if c5 or (c6 and c7):
+                    try:
+                        self._inext = self._idowntree.__next__().model_id
+                    except StopIteration:
+                        self._inext = None
+                        self._idownix += 1
+                else:
+                    break
+
+        ########################################################################
+        # next tree if specified
         if self._inext is None:
             while True:
                 self._itix += 1
                 if self._itix >= len(self._itrees):
-                    self._inext = None
                     break
                 if self._iall:
                     ilook = self._itrees[self._itix].toplevel_model_id
                 else:
                     ilook = self.iteration_start
                 if ilook in self._itrees[self._itix].tree_dict.keys():
+                    ntree = self._itrees[self._itix]
+                    ntree.iteration_start = ilook
+                    ntree.iteration_direction = self.iteration_direction
+                    ntree.iteration_order = self.iteration_order
+                    self._itrees[self._itix] = ntree
                     self._inext = ilook
+
                     self._ipchilds = []
+                    self._idowntree, self._idownix, self._iparents = None, 1, {}
+                    self._igodown, self._il2ix = True, 0
+                    self._il1ix = ntree.get_level(ntree.iteration_start) - 1
                     break
             if self._inext is None:
                 raise StopIteration
 
+        ########################################################################
+        # outputs
         tcurr = self._itrees[self._itix]
         mcurr = tcurr.tree_dict[self._inext]['ref']
-        self._ilvl = self.get_level(mcurr.model_id)
+        self._ilvl = tcurr.get_level(mcurr.model_id)
+
+        ########################################################################
+        # downstream iteration
         if self.iteration_direction == self.IDIR_DOWN:
             if tcurr.tree_dict[mcurr.model_id]['child_ids']:
                 self._ipchilds.append(
@@ -1030,8 +1336,70 @@ class ModelTree(object):
             self._inext = self._ipchilds[self._ioix][0]
             del self._ipchilds[self._ioix][0]
 
-        elif self.iteration_direction == self.IDIR_UP:
-            # will be None when approaching the toplevel-model => stop iteration
-            self._inext = tcurr.tree_dict[mcurr.model_id]['parent_id']
+        ########################################################################
+        # upstream iteration variants
+        else:
+            c1 = self.iteration_direction == self.IDIR_UP_ANC
+            c2 = self.iteration_order == self.IORDER_V
+            startlvl = tcurr.get_level(tcurr.iteration_start)
+            if c1 or c2:
+                if self._idowntree is None:
+                    self._inext = tcurr.tree_dict[mcurr.model_id]['parent_id']
+                    self._iparents[str(self.iteration_level)] = mcurr.model_id
+                else:
+                    _next_iupv()
+                if (self._inext is None) and (not c1):
+                    finished = False
+                    while True:
+                        inext = str(self._idownix + 1)
+                        if inext not in self._iparents.keys():
+                            finished = True
+                            break
+                        if len(tcurr.model_ids_levelwise[inext]) > 1:
+                            break
+                        else:
+                            self._idownix += 1
+                    if finished:
+                        self._inext = None
+                    else:
+                        icurr = str(self._idownix)
+                        self._idowntree = deepcopy(self)
+                        self._idowntree.iteration_start = self._iparents[icurr]
+                        self._idowntree.iteration_direction = self.IDIR_DOWN_
+                        self._idowntree.iteration_order = self.IORDER_V_
+                        self._idowntree.__iter__()
+                        self._inext = self._idowntree.__next__().model_id
+                        _next_iupv()
 
+            elif self.iteration_order == self.IORDER_H:
+                mlvl = tcurr.model_ids_levelwise[str(self._il1ix)]
+                while True:
+                    if self._il2ix >= len(mlvl):
+                        if self._igodown:
+                            self._il1ix += 1
+                        else:
+                            self._il1ix -= 1
+                        icurr = str(self._il1ix)
+                        if not icurr in tcurr.model_ids_levelwise.keys():
+                            c1 = self.iteration_direction == self.IDIR_UP_ALL
+                            if self._igodown or ((self._il1ix == 0) and not c1):
+                                self._il2ix = None
+                            else:
+                                self._igodown = True
+                                self._il1ix = startlvl
+                                mlvl = \
+                                    tcurr.model_ids_levelwise[str(self._il1ix)]
+                                self._il2ix = 0
+                        else:
+                            mlvl = tcurr.model_ids_levelwise[icurr]
+                            self._il2ix = 0
+
+                    if self._il2ix is None:
+                        self._inext = None
+                        break
+                    self._inext = mlvl[self._il2ix]
+                    self._il2ix += 1
+                    if not (tcurr.iteration_start in self._inext):
+                        break
+                    
         return mcurr
