@@ -472,7 +472,7 @@ class SQLTable(object):
         sql = sql[:-2] + ') VALUES ' + ''.join(tpls)
         sql = sql[:-2] + ';'
         return sql
-    
+
     def sql_select_from(self, *args) -> str:
         """
         Creates a basic SELECT statement. ``args`` have to correspond to 

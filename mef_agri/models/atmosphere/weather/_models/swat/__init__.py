@@ -26,7 +26,6 @@ class Weather_V2009(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._h:float = None  # site elevation [m]
-        self.interface_class = INCA2SWAT.__name__
         self.interface_module = INCA2SWAT.__module__
 
     @Model.is_quantity(Q.OBS, U.degC)

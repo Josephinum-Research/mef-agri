@@ -92,6 +92,7 @@ class Interface(object):
         self._dtypes_descr:dict[str] = None  # description of datatypes
         self._static:bool = False  # flag if data is static
         self._grclass = GeoRaster  # georaster-class which the interface represents
+        self._zvmeth:str = None  # default method which should be used when data is zoned
         self._dir:str = None  # absolute path of directory where georaster should be saved to
         self._aoi:GeoDataFrame = None  # aoi/field for which data should be provided/gathered
         self._tr:tuple[date, date] = None  # time-range for which data should be gathered
@@ -220,6 +221,22 @@ class Interface(object):
     @georaster_class.setter
     def georaster_class(self, value):
         self._grclass = value
+
+    @property
+    def zoning_value_method(self) -> str:
+        """
+        settable
+
+        Set it to a fixed value in the constructor of the child-class
+
+        :return: method which should be used when a representative value for a zone should be derived from the corresponding data - see :class:`mef_agri.evaluation.zoning.utils.ZONE_VALUE_METHOD`
+        :rtype: str
+        """
+        return self._zvmeth
+
+    @zoning_value_method.setter
+    def zoning_value_method(self, zvm):
+        self._zvmeth = zvm
 
     ############################################################################
     # PROPERTIES RELATED TO MULTIPROCESSING

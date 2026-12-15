@@ -1,133 +1,161 @@
 import os
 import shutil
+from pandas import DataFrame
 from geopandas import GeoDataFrame
 from copy import deepcopy
-from inspect import isclass
-from importlib import import_module
-from datetime import date, timedelta
 from multiprocessing import cpu_count
+from importlib import import_module
+from inspect import isclass
+from datetime import date, timedelta
 
-from ..utils.gpkg import Geopackage, SQLTable, ForeignKey, GeometryType
+from .interface import Interface
 from .utils import (
     daterange_consider_existing_dates, merge_dateranges
 )
-from .interface import Interface
+from ..utils.gpkg import Geopackage, SQLTable, GeometryType, ForeignKey
 
 
-################################################################################
-# SCHEMA OF PROJECT DATABASE
-################################################################################
-class DB:
-    class TBL_DSRCS:
-        NAME = 'data_sources'
-        COL_DID = 'did'
-        COL_INAME = 'intf_name'
-        COL_IMODULE = 'intf_module'
-        Q_INTFS = f'SELECT * FROM {NAME};'
-    class TBL_FIELDS:
-        NAME = 'fields'
-        COL_FIELDNAME = 'field_name'
-        COL_GEOM = SQLTable.GEOM_COL_NAME
-        COL_FID = SQLTable.ID_COL_NAME
-        DEL_BY_FIELDNAME = f'DELETE FROM {NAME} WHERE {COL_FIELDNAME}='
-        DEL_BY_FIELDNAME += '\'{fld}\';'
-    class TBL_DAVLBL:
-        NAME = 'data_available'
-        COL_DID = 'did'
-        COL_FIELD = 'field'
-        COL_TSTART = 'tstart'
-        COL_TSTOP = 'tstop'
-        Q_DATERANGES = f'SELECT {COL_TSTART}, {COL_TSTOP} FROM {NAME} WHERE '
-        Q_DATERANGES += f'{COL_DID}=' + '\'{did}\' AND ' + f'{COL_FIELD}='
-        Q_DATERANGES += '\'{fld}\';'
-        INSERT_START = f'INSERT INTO {NAME} '
-        INSERT_START += f'({COL_DID}, {COL_FIELD}, {COL_TSTART}, {COL_TSTOP}) '
-        INSERT_START += 'VALUES '
-        INSERT_TUPLE = '(\'{did}\', \'{fld}\', \'{tstart}\', \'{tstop}\')'
-        DEL_BY_DID_FLD = f'DELETE FROM {NAME} WHERE {COL_DID}=' + '\'{did}\' '
-        DEL_BY_DID_FLD += f'AND {COL_FIELD}=' + '\'{fld}\';'
-    class TBL_DEPOCHS:
-        NAME = 'data_epochs'
-        COL_DID = 'did'
-        COL_FIELD = 'field'
-        COL_EPOCH = 'epoch'
-        INSERT_START = f'INSERT INTO {NAME} '
-        INSERT_START += f'({COL_DID}, {COL_FIELD}, {COL_EPOCH}) VALUES '
-        INSERT_TUPLE = '(\'{did}\', \'{fld}\', \'{epoch}\')'
-        Q_EPOCHS = f'SELECT {COL_EPOCH} FROM {NAME} WHERE '
-        Q_EPOCHS += f'{COL_DID}=' + '\'{did}\' AND '
-        Q_EPOCHS += f'{COL_FIELD}=' + '\'{fld}\' AND '
-        Q_EPOCHS += f'date({COL_EPOCH}) >= ' + 'date(\'{tstart}\') AND '
-        Q_EPOCHS += f'date({COL_EPOCH}) <= ' + 'date(\'{tstop}\');'
+class DBSchema(object):
+    class COLS:
+        class TDS:
+            DID = 'did'
+            IFNAME = 'intf_name'
+            IFMODULE = 'intf_module'
+        class TF:
+            FNAME = 'field_name'
+            GEOM = SQLTable.GEOM_COL_NAME
+            FID = SQLTable.ID_COL_NAME
+        class TDA:
+            DID = 'did'
+            FIELD = 'field'
+            TSTART = 'tstart'
+            TSTOP = 'tstop'
+        class TDE:
+            DID = 'did'
+            FIELD = 'field'
+            EPOCH = 'epoch'
+
+    def __init__(self):
+        self._tds = SQLTable()
+        self._tds.name = 'data_sources'
+        self._tds.columns = {
+            self.COLS.TDS.DID: 'TEXT',
+            self.COLS.TDS.IFNAME: 'TEXT',
+            self.COLS.TDS.IFMODULE: 'TEXT'
+        }
+        self._tds.primary_key = [self.COLS.TDS.DID]
+
+        self._tf = SQLTable()
+        self._tf.name = 'fields'
+        self._tf.columns = {
+            self.COLS.TF.FNAME: 'TEXT'
+        }
+        self._tf.geom = GeometryType.POLYGON
+        self._tf.unique_cols = [self.COLS.TF.FNAME]
+
+        self._tda = SQLTable()
+        self._tda.name = 'data_available'
+        self._tda.columns = {
+            self.COLS.TDA.DID: 'TEXT',
+            self.COLS.TDA.FIELD: 'TEXT',
+            self.COLS.TDA.TSTART: 'CHAR(12)',
+            self.COLS.TDA.TSTOP: 'CHAR(12)'
+        }
+        self._tda.primary_key = [
+            self.COLS.TDA.DID, self.COLS.TDA.FIELD, self.COLS.TDA.TSTART
+        ]
+        fk_ds = ForeignKey()
+        fk_ds.fkey_columns = ['did']
+        fk_ds.ftable = self.table_data_sources.name
+        fk_ds.ftable_columns = self.table_data_sources.primary_key
+        fk_ds.on_delete = 'CASCADE'
+        fk_ds.on_update = 'CASCADE'
+        fk_fld = ForeignKey()
+        fk_fld.fkey_columns = ['field']
+        fk_fld.ftable = self.table_fields.name
+        fk_fld.ftable_columns = self.table_fields.unique_cols
+        fk_fld.on_delete = 'CASCADE'
+        fk_fld.on_update = 'CASCADE'
+        self._tda.foreign_keys = [deepcopy(fk_ds), deepcopy(fk_fld)]
+
+        self._tde = SQLTable()
+        self._tde.name = 'data_epochs'
+        self._tde.columns = {
+            self.COLS.TDE.DID: 'TEXT',
+            self.COLS.TDE.FIELD: 'TEXT',
+            self.COLS.TDE.EPOCH: 'CHAR(12)'
+        }
+        self._tde.primary_key = [
+            self.COLS.TDE.DID, self.COLS.TDE.FIELD, self.COLS.TDE.EPOCH
+        ]
+        self._tde.foreign_keys = [deepcopy(fk_ds), deepcopy(fk_fld)]
+
+    @property
+    def table_data_sources(self) -> SQLTable:
+        return self._tds
+
+    @property
+    def table_fields(self) -> SQLTable:
+        return self._tf
+
+    @property
+    def table_data_available(self) -> SQLTable:
+        return self._tda
+
+    @property
+    def table_data_epochs(self) -> SQLTable:
+        return self._tde
 
 
-_tds = SQLTable()
-_tds.name = DB.TBL_DSRCS.NAME
-_tds.columns = {
-    DB.TBL_DSRCS.COL_DID: 'TEXT',
-    DB.TBL_DSRCS.COL_INAME: 'TEXT',
-    DB.TBL_DSRCS.COL_IMODULE: 'TEXT'
-}
-_tds.primary_key = [DB.TBL_DSRCS.COL_DID]
+class DBQueries(object):
+    def __init__(self, db:ProjectData):
+        self._db:ProjectData = db
 
-_tfld = SQLTable()
-_tfld.name = DB.TBL_FIELDS.NAME
-_tfld.columns = {
-    DB.TBL_FIELDS.COL_FIELDNAME: 'TEXT'
-}
-_tfld.geom = GeometryType.POLYGON
-_tfld.unique_cols = [DB.TBL_FIELDS.COL_FIELDNAME]
+    def interfaces(self) -> DataFrame:
+        sql = f'SELECT * FROM {self._db.schema.table_data_sources.name};'
+        return self._db.query(sql)
 
-_tda = SQLTable()
-_tda.name = DB.TBL_DAVLBL.NAME
-_tda.columns = {
-    DB.TBL_DAVLBL.COL_DID: 'TEXT',
-    DB.TBL_DAVLBL.COL_FIELD: 'TEXT',
-    DB.TBL_DAVLBL.COL_TSTART: 'CHAR(12)',
-    DB.TBL_DAVLBL.COL_TSTOP: 'CHAR(12)'
-}
-_tda.primary_key = [
-    DB.TBL_DAVLBL.COL_DID, DB.TBL_DAVLBL.COL_FIELD, DB.TBL_DAVLBL.COL_TSTART
-]
-_tda_tds_fk = ForeignKey()
-_tda_tds_fk.fkey_columns = [DB.TBL_DAVLBL.COL_DID]
-_tda_tds_fk.ftable = _tds.name
-_tda_tds_fk.ftable_columns = _tds.primary_key
-_tda_tds_fk.on_delete = 'CASCADE'
-_tda_tds_fk.on_update = 'CASCADE'
-_tda_fld_fk = ForeignKey()
-_tda_fld_fk.fkey_columns = [DB.TBL_DAVLBL.COL_FIELD]
-_tda_fld_fk.ftable = _tfld.name
-_tda_fld_fk.ftable_columns = _tfld.unique_cols
-_tda_fld_fk.on_delete = 'CASCADE'
-_tda_fld_fk.on_update = 'CASCADE'
-_tda.foreign_keys = [_tda_tds_fk, _tda_fld_fk]
+    def date_ranges_by_did_field(self, did:str, field:str) -> DataFrame:
+        dbs, ctda = self._db.schema, self._db.schema.COLS.TDA
+        sql = f'SELECT {ctda.TSTART}, {ctda.TSTOP} FROM '
+        sql += f'{dbs.table_data_available.name} WHERE '
+        sql += f'{ctda.DID} == \'{did}\' AND {ctda.FIELD} == \'{field}\';'
+        return self._db.query(sql)
 
-_tde = SQLTable()
-_tde.name = DB.TBL_DEPOCHS.NAME
-_tde.columns = {
-    DB.TBL_DEPOCHS.COL_DID: 'TEXT',
-    DB.TBL_DEPOCHS.COL_FIELD: 'TEXT',
-    DB.TBL_DEPOCHS.COL_EPOCH: 'CHAR(12)'
-}
-_tde.primary_key = list(_tde.columns.keys())
-_tde_tds_fk = ForeignKey()
-_tde_tds_fk.fkey_columns = [DB.TBL_DEPOCHS.COL_DID]
-_tde_tds_fk.ftable = _tds.name
-_tde_tds_fk.ftable_columns = _tds.primary_key
-_tde_tds_fk.on_delete = 'CASCADE'
-_tde_tds_fk.on_update = 'CASCADE'
-_tde_fld_fk = ForeignKey()
-_tde_fld_fk.fkey_columns = [DB.TBL_DEPOCHS.COL_FIELD]
-_tde_fld_fk.ftable = _tfld.name
-_tde_fld_fk.ftable_columns = _tfld.unique_cols
-_tde_fld_fk.on_delete = 'CASCADE'
-_tde_fld_fk.on_update = 'CASCADE'
-_tde.foreign_keys = [_tde_tds_fk, _tde_fld_fk]
+    def epochs_filtered_by_did_field(
+        self, did:str, field:str, tstart:str|date, tstop:str|date
+    ) -> DataFrame:
+        dbs, ctde = self._db.schema, self._db.schema.COLS.TDE
+        if isinstance(tstart, date):
+            tstart = tstart.isoformat()
+        if isinstance(tstop, date):
+            tstop = tstop.isoformat()
+        sql = f'SELECT {ctde.EPOCH} FROM {dbs.table_data_epochs.name} WHERE '
+        sql += f'{ctde.DID} == \'{did}\' AND {ctde.FIELD} == \'{field}\' AND '
+        sql += f'date({ctde.EPOCH}) >= date({tstart}) AND '
+        sql += f'date({ctde.EPOCH}) <= date({tstop});'
+        return self._db.query(sql)
 
-################################################################################
-# PROJECT CLASS
-################################################################################
+    def delfrom_data_available_by_did_field(
+        self, did:str, field:str, sql:bool=False
+    ) -> None|str:
+        ctda = self._db.schema.COLS.TDA
+        sql = f'DELETE FROM {self._db.schema.table_data_available.name} WHERE '
+        sql += f'{ctda.DID} == \'{did}\' AND {ctda.FIELD} == \'{field}\';'
+        if sql:
+            return sql
+        self._db.execute(sql)
+
+    def delfrom_fields_by_fname(
+        self, field_name:str, sql:bool=False
+    ) -> None|str:
+        sql = f'DELETE FROM {self._db.schema.table_fields.name} WHERE '
+        sql += f'{self._db.schema.COLS.TF.FNAME} == \'{field_name}\';'
+        if sql:
+            return sql
+        self._db.execute(sql)
+
+
 class ProjectData(Geopackage):
     """
     This class represents the data (together with its administration and 
@@ -150,11 +178,13 @@ class ProjectData(Geopackage):
         self._pdir:str = project_dir  # project directory
         self._flds:GeoDataFrame = None
         self._nprcs:int = max(cpu_count() // 2, 2)  # number of cores to use for tasks
+        self._dbs:DBSchema = DBSchema()
+        self._dbq:DBQueries = DBQueries(self)
         self.tables = {
-            _tds.name: _tds,
-            _tfld.name: _tfld,
-            _tda.name: _tda,
-            _tde.name: _tde
+            self._dbs.table_data_sources.name: self._dbs.table_data_sources,
+            self._dbs.table_fields.name: self._dbs.table_fields,
+            self._dbs.table_data_available.name: self._dbs.table_data_available,
+            self._dbs.table_data_epochs.name: self._dbs.table_data_epochs
         }
 
         # variables representing state in add_data
@@ -163,6 +193,14 @@ class ProjectData(Geopackage):
         self._prgr:str = None
         self._aderr:str = None
         self._adsucc:bool = True
+
+    @property
+    def schema(self) -> DBSchema:
+        return self._dbs
+
+    @property
+    def queries(self) -> DBQueries:
+        return self._dbq
 
     @property
     def directory(self) -> str:
@@ -180,7 +218,7 @@ class ProjectData(Geopackage):
         """
         if self._dis is None:
             self._dis = {}
-            dis = self.query(DB.TBL_DSRCS.Q_INTFS)
+            dis = self.queries.interfaces()
             for tpl in dis.itertuples():
                 di = getattr(import_module(tpl.intf_module), tpl.intf_name)()
                 if self.n_processes is not None:
@@ -197,7 +235,7 @@ class ProjectData(Geopackage):
         :rtype: geopandas.GeoDataFrame
         """
         if self._flds is None:
-            self._flds = self.query_gdf(DB.TBL_FIELDS.NAME)
+            self._flds = self.query_gdf(self.schema.table_fields.name)
         return self._flds
     
     @property
@@ -308,7 +346,7 @@ class ProjectData(Geopackage):
         self._dis[data_intf.data_source_id] = data_intf
 
         # insert data interface information to the project database
-        self.execute(self.tables[DB.TBL_DSRCS.NAME].sql_insert(
+        self.execute(self.schema.table_data_sources.sql_insert(
             did=data_intf.data_source_id,
             intf_name=data_intf.__class__.__name__,
             intf_module=data_intf.__class__.__module__
@@ -335,7 +373,7 @@ class ProjectData(Geopackage):
         # prepare dids and fields
         dids = self._prepare_list(dids, list(self.interfaces.keys()))
         fields = self._prepare_list(
-            fields, self.fields[DB.TBL_FIELDS.COL_FIELDNAME].values.tolist()
+            fields, self.fields[self.schema.COLS.TF.FNAME].values.tolist()
         )
         
         # get data from interfaces
@@ -369,28 +407,30 @@ class ProjectData(Geopackage):
 
         # prepare geometry stuff
         aoi = self.fields[
-            self.fields[DB.TBL_FIELDS.COL_FIELDNAME] == field
+            self.fields[self.schema.COLS.TF.FNAME] == field
         ]
 
-        ret = self.query(
-            DB.TBL_DAVLBL.Q_DATERANGES.format(did=did, fld=field)
-        )
+        ret = self.queries.date_ranges_by_did_field(did, field)
         # process static data
         if di.static_data:
             if len(ret) > 0:
                 return
             print('(project.py) execution of ' + did)
             di.prj_add_data(fpath, aoi)
-            insda = f'INSERT INTO {DB.TBL_DAVLBL.NAME} '
-            insda += f'({DB.TBL_DAVLBL.COL_DID}, '
-            insda += f'{DB.TBL_DAVLBL.COL_FIELD}) VALUES (\'{did}\', '
-            insda += f'\'{field}\');'
-            insde = DB.TBL_DEPOCHS.INSERT_START
-            insde += DB.TBL_DEPOCHS.INSERT_TUPLE.format(
-                did=did, fld=field, epoch=date.today().isoformat()
+
+            self.execute(
+                self.schema.table_data_available.sql_insert({
+                    self.schema.COLS.TDA.DID: did,
+                    self.schema.COLS.TDA.FIELD: field
+                })
             )
-            self.execute(insda)
-            self.execute(insde)
+            self.execute(
+                self.schema.table_data_epochs.sql_insert({
+                    self.schema.COLS.TDE.DID: did,
+                    self.schema.COLS.TDE.FIELD: field,
+                    self.schema.COLS.TDE.EPOCH: date.today().isoformat()
+                })
+            )
             return
 
         # prepare timeranges for requesting dynamic data
@@ -428,8 +468,7 @@ class ProjectData(Geopackage):
         # check if saved data and epochs_new are consistent
         # create sql-commands for .gpkg
         oneday = timedelta(days=1)
-        insdeps, do_ins_deps = DB.TBL_DEPOCHS.INSERT_START, False
-        trngs_new = []
+        epochs_all, trngs_new, do_ins_deps = [], [], False
         for trng in trngs_requ:
             day = trng[0]
             epochs = []
@@ -440,33 +479,40 @@ class ProjectData(Geopackage):
                 if c1:
                     if c2:
                         do_ins_deps = True
-                        insdeps += DB.TBL_DEPOCHS.INSERT_TUPLE.format(
-                            did=did, fld=field, epoch=day.isoformat()
-                        ) + ', '
                         epochs.append(day)
                     else:
                         shutil.rmtree(epdir)
                 day += oneday
             if epochs:
                 trngs_new.append([epochs[0], epochs[-1]])
+                epochs_all += epochs
 
         # write epochs with available data to .gpkg
         if do_ins_deps:
-            self.execute(insdeps[:-2] + ';')
+            ctde = self.schema.COLS.TDE
+            self.execute(self.schema.table_data_epochs.sql_insert({
+                ctde.DID: [did for i in range(len(epochs_all))],
+                ctde.FIELD: [field for i in range(len(epochs_all))],
+                ctde.EPOCH: [epoch.isoformat() for epoch in epochs_all]
+            }))
 
         # update timeranges and write them to .gpkg
         trngs_new = merge_dateranges(trngs + trngs_new)
-        sql_ins = DB.TBL_DAVLBL.INSERT_START
-        for trng in trngs_new:
-            sql_ins += DB.TBL_DAVLBL.INSERT_TUPLE.format(
-                did=did, fld=field, tstart=trng[0].isoformat(),
-                tstop=trng[1].isoformat()
-            ) + ', '
-        self.execute(DB.TBL_DAVLBL.DEL_BY_DID_FLD.format(
-            did=did, fld=field
-        ))
-        self.execute(sql_ins[:-2] + ';')
-                
+        cdel = self.queries.delfrom_data_available_by_did_field(
+            did, field, sql=True
+        )
+        self.execute_pending(cdel)
+        try:
+            ctda = self.schema.COLS.TDA
+            self.execute_pending(self.schema.table_data_available.sql_insert({
+                ctda.DID: [did for i in range(len(trngs_new))],
+                ctda.FIELD: [field for i in range(len(trngs_new))],
+                ctda.TSTART: [trng[0].isoformat() for trng in trngs_new],
+                ctda.TSTOP: [trng[1].isoformat() for trng in trngs_new]
+            }))
+            self.commit_pending()
+        except:
+            self.rollback_pending()
 
     def get_data(self, tstart:date, tstop:date=None, dids=None, fields=None):
         """
@@ -491,7 +537,7 @@ class ProjectData(Geopackage):
         """
         dids = self._prepare_list(dids, list(self.interfaces.keys()))
         fields = self._prepare_list(
-            fields, self.fields[DB.TBL_FIELDS.COL_FIELDNAME].values.tolist()
+            fields, self.fields[self.schema.COLS.TF.FNAME].values.tolist()
         )
         if tstop is None:
             tstop = deepcopy(tstart)
@@ -518,10 +564,10 @@ class ProjectData(Geopackage):
                                 )
                     continue
 
-                epochs = self.query(DB.TBL_DEPOCHS.Q_EPOCHS.format(
-                    did=did, fld=field, tstart=tstart, tstop=tstop
-                ))
-                for ep in epochs[DB.TBL_DEPOCHS.COL_EPOCH].values.tolist():
+                epochs = self.queries.epochs_filtered_by_did_field(
+                    did, field, tstart, tstop
+                )
+                for ep in epochs[self.schema.COLS.TDE.EPOCH].values.tolist():
                     ddir = os.path.join(fdir, ep)
                     if di.data_types is None:
                         ret[did][field][ep] = di.georaster_class.from_directory(
@@ -546,3 +592,4 @@ class ProjectData(Geopackage):
                 return [provided]
             else:
                 return provided
+

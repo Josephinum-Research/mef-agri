@@ -509,6 +509,10 @@ class ModelTree(object):
         """
         return self._info
 
+    @extra_infos.setter
+    def extra_infos(self, info):
+        self._info = info
+
     @property
     def n_particles(self) -> int:
         """

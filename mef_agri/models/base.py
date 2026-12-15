@@ -150,7 +150,6 @@ class Model(object):
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
         self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
         self._cgixs:dict = {}
-        self._ifcls:str = None  # name of the class representing the interface
         self._ifmdl:str = None  # name of the module containing interface-class
         self._defmdl:str = None  # name of the module containing defaults
 
@@ -234,20 +233,6 @@ class Model(object):
     @defaults_module.setter
     def defaults_module(self, defmdl):
         self._defmdl = defmdl
-
-    @property
-    def interface_class(self) -> str:
-        """
-        settable
-
-        :return: name of the class representing the interface
-        :rtype: str
-        """
-        return self._ifcls
-
-    @interface_class.setter
-    def interface_class(self, ifcls):
-        self._ifcls = ifcls
 
     @property
     def interface_module(self) -> str:

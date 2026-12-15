@@ -139,7 +139,6 @@ class Interface(object):
         }
         self._nthcrop:int = 1
         self._did:str = None
-        self._zvm:str = None
 
     @property
     def quantities(self) -> dict:
@@ -199,20 +198,6 @@ class Interface(object):
     @data_source_id.setter
     def data_source_id(self, did):
         self._did = did
-
-    @property
-    def zone_value_method(self) -> str:
-        """
-        settable - fix it in the constructor of the child class
-
-        :return: method to compute a representative value for a zone (see :class:`mef_agri.evaluation.zoning.utils.ZONE_VALUE_METHOD`)
-        :rtype: str
-        """
-        return self._zvm
-
-    @zone_value_method.setter
-    def zone_value_method(self, zvm):
-        self._zvm = zvm
 
     def process_data(self, data:dict):
         """
