@@ -6,6 +6,141 @@ from ..farming.tasks import Application, Task
 
 
 class Interface(object):
+    def __init__(self, model_id:str):
+        self._mid:str = model_id
+        self._did:str = None
+
+    @property
+    def data_source_id(self) -> str:
+        """
+        settable - fix it in the constructor of the child class
+
+        Has to match :func:`mef_agri.data.interface.Interface.data_source_id` 
+        of the desired data-interface.
+        If it is used for tasks, it has to match the name of a class in 
+        :func:`mef_agri.farming.tasks`.
+
+        :return: id to find desired data-source
+        :rtype: str
+        """
+        return self._did
+    
+    @data_source_id.setter
+    def data_source_id(self, did):
+        self._did = did
+
+    def process_data(self, data:dict, mdef):
+        """
+        The ``data`` dictionary has to have the following structure
+
+        * first level
+
+            * keys - epochs
+            * values - dictionaries
+
+        * second level - case-1 (if :func:`mef_agri.data.interface.Interface.data_types` is None)
+
+            * keys - layer-ids of georaster
+            * values - representative values for the current zone
+
+        * second level - case-2 (if :func:`mef_agri.data.interface.Interface.data_types` is specified)
+
+            * keys - data-type names
+            * values - dictionaries
+
+        * third level - case-2
+
+            * keys - layer-ids of georaster
+            * values - representative values for the current zone
+
+        :param data: dictionary containing zoned values (i.e. representative value for all pixels in one zone)
+        :type data: dict
+        :param mdef: instance containing the model-tree and model-quantity definitions
+        :type mdef: mef_agri.evaluation.mdef.ModelTreeDefinition
+        """
+        pass
+
+    @classmethod
+    def get_data_source_id(cls):
+        return cls('').data_source_id
+
+
+class TaskInterface(Interface):
+    def process_data(self, data:dict, mdef):
+        """
+        The ``data`` dictionary has to have the following structure
+
+        * first level
+
+            * keys - epochs
+            * values - dictionaries
+
+                * key - ``'numvals'``
+                * value - dictionary
+
+                    * keys - names of numeric values of all applications in the current task 
+                    * values - representative values for the current zone
+
+                * key - ``'metadata'``
+                * value - metadata-dict of the current task-georaster
+
+        :param data: dictionary containing numeric-values with zoned-values and task-metadata
+        :type data: dict
+        :param mdef: instance containing the model-tree and model-quantity definitions
+        :type mdef: mef_agri.evaluation.mdef.ModelTreeDefinition
+        """
+        for epoch, tdata in data.items():
+            appls = self._get_appls(tdata['numvals'], tdata['metadata'])
+            for appl in appls:
+                self._process_appl(appl, tdata['metadata'], epoch, mdef)
+
+    def _process_appl(self, appl:Application, meta:dict, epoch:str, mdef):
+        pass
+
+    @staticmethod
+    def _get_appls(zoned_values:dict, metadata:dict) -> list[Application]:
+        """
+        Get application instances containing all necessary data to process the 
+        interface from ``zoned_values`` and ``metadata``.
+        ``zoned_values`` and ``metadata`` have to represent one task at one 
+        epoch.
+
+        :param zoned_values: representative values for pixels in a zone for all layer-ids of the task-georaster (i.e. key > layer-id, value > float)
+        :type zoned_values: dict
+        :param metadata: metadata-dictionary from task-georaster
+        :type metadata: dict
+        :return: application instances for one task and epoch
+        :rtype: list[Application]
+        """
+        appl_names, appls = [], []
+        for task_lid in zoned_values.keys():
+            aname = Task.appl_name_from_layer_id(task_lid)
+            if aname in appl_names:
+                continue
+            
+            appl_names.append(aname)
+            appl_def = metadata[Task.META_APPL_KEY][aname]
+            # create application instance
+            appl:Application = getattr(
+                import_module(appl_def[Task.META_APPL_MODULE]), 
+                appl_def[Task.META_APPL_NAME]
+            )()
+            # set up numeric values
+            for numval in appl.numeric_values:
+                nvdef = appl_def[Task.META_APPL_NVALS][numval.name]
+                numval.value = zoned_values[nvdef[Task.META_APPL_NVALS_LID]]
+                numval.unit = nvdef[Task.META_APPL_NVALS_UNIT]
+            # set up descriptive values
+            for descrval in appl.descriptive_values:
+                descrval.value = appl_def[Task.META_APPL_DVALS][descrval.name]
+            appls.append(appl)
+
+        return appls
+
+
+
+
+class Interface__OLD__(object):
     ZONE_MODEL_KEY = 'zone'
     CROP_MODELS_KEY = 'crop_models'
     CROP_KEY = 'crop'
@@ -377,78 +512,3 @@ class Interface(object):
                 cmid = cmodel_id
                 cmdefs = cmodel_def
         return cmid, cmdefs
-
-
-class TaskInterface(Interface):
-    META_KEY_CMODEL = 'crop_model_obj'
-    META_KEY_CROP = 'sown_crop'
-    META_KEY_CULT = 'sown_cultivar'
-
-    def process_data(self, data:dict, meta:dict):
-        """
-        The ``data`` dictionary has to have the following structure
-        
-        * the first level of keys has to contain the epochs (i.e. iso-formatted date-strings)
-        * depending on :func:`mef_agri.data.interface.Interface.data_types`, there are only two level of keys or a third one
-        
-            * if it is  ``None``, the second level of keys represents the layer-ids of the georaster
-            * otherwise, the second level of keys represents the data-types and the third level contains the layer-ids
-        
-        ``meta``has to contain the task-metadata.
-        The keys are the same epochs as in ``data`` and the values are the 
-        dictionaries from :func:`mef_agri.farming.tasks.Task.metadata`.
-        
-        :param data: dictionary containing zoned values (i.e. representative value for all pixels in one zone)
-        :type data: dict
-        :param meta: task metadata
-        :type meta: dict
-        """
-        for epoch, zvals in data.items():
-            appls = self._get_appls(zvals, meta[epoch])
-            for appl in appls:
-                self._process_appl(appl, meta, epoch)
-
-    def _process_appl(self, appl:Application, meta:dict, epoch:str):
-        pass
-
-    @staticmethod
-    def _get_appls(zoned_values:dict, metadata:dict) -> list[Application]:
-        """
-        Get application instances containing all necessary data to process the 
-        interface from ``zoned_values`` and ``metadata``.
-        ``zoned_values`` and ``metadata`` have to represent one task at one 
-        epoch.
-
-        :param zoned_values: representative values for pixels in a zone for all layer-ids of the task-georaster (i.e. key > layer-id, value > float)
-        :type zoned_values: dict
-        :param metadata: metadata-dictionary from task-georaster
-        :type metadata: dict
-        :return: application instances for one task and epoch
-        :rtype: list[Application]
-        """
-        appl_names, appls = [], []
-        for task_lid in zoned_values.keys():
-            aname = Task.appl_name_from_layer_id(task_lid)
-            if aname in appl_names:
-                continue
-            
-            appl_names.append(aname)
-            appl_def = metadata[Task.META_APPL_KEY][aname]
-            # create application instance
-            appl:Application = getattr(
-                import_module(appl_def[Task.META_APPL_MODULE]), 
-                appl_def[Task.META_APPL_NAME]
-            )()
-            # set up numeric values
-            for numval in appl.numeric_values:
-                nvdef = appl_def[Task.META_APPL_NVALS][numval.name]
-                numval.value = zoned_values[nvdef[Task.META_APPL_NVALS_LID]]
-                numval.unit = nvdef[Task.META_APPL_NVALS_UNIT]
-            # set up descriptive values
-            for descrval in appl.descriptive_values:
-                descrval.value = appl_def[Task.META_APPL_DVALS][descrval.name]
-            appls.append(appl)
-
-        return appls
-
-

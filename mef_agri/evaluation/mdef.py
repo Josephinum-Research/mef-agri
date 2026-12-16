@@ -1,215 +1,153 @@
-import numpy as np
-from inspect import isclass
-
-from .interfaces import Interface
-from .db import EvalDB
-from ..models.base import Model, Quantities as Q
-from ..models.utils import Units
 
 
-class ModelDefinition(object):
-    def __init__(self, edb:EvalDB, zone_model:Model):
-        self._edb:EvalDB = edb
-        self._qdefs:dict = {}
-        self._mtree:dict = {}
-        if isclass(zone_model):
-            zone_model = zone_model()
-        self._mtree['zone'] = self._create_model_def(
-            zone_model, self._mtree['zone']
-        )
+class ModelTreeDefinition(object):
+    class MQDefinition(object):
+        def __init__(self, model_id:str, qtype:str, qname:str, unit:str):
+            self._mid:str = model_id
+            self._qt:str = qtype
+            self._qn:str = qname
+            self._qu:str = unit
+            self._vs:list = []
+            self._es:list[str] = []
+            self._ds:list = []
+
+        @property
+        def mdef_key(self) -> tuple[str, str, str]:
+            """
+            :return: tuple which contains the keys to directly access model-quantities in :class:`ModelTreeDefinition`
+            :rtype: tuple[str, str, str]
+            """
+            return self._mid, self._qt, self._qn
+
+        @property
+        def name(self) -> str:
+            """
+            :return: name of the quantity
+            :rtype: str
+            """
+            return self._qn
+
+        @property
+        def unit(self) -> str:
+            """
+            :return: unit of the quantity
+            :rtype: str
+            """
+            return self._qu
+
+        @property
+        def values(self) -> list:
+            """
+            settable
+            
+            Can be also provided as scalar value. 
+            When accessing this property, it will be returned as list with one 
+            entry in this case.
+
+            :return: values for model-quantity in the specified evaluation interval
+            :rtype: list[any]
+            """
+            if not isinstance(self._vs, list):
+                return [self._vs,]
+            return self._vs
+
+        @values.setter
+        def values(self, values):
+            self._vs = values
+
+        @property
+        def epochs(self) -> list[str]:
+            """
+            settable
+            
+            Can be also provided as scalar value
+            When accessing this property, it will be returned as list with one 
+            entry in this case
+
+            If no epochs are provided for model-states, -parameters or 
+            paremeter-functions, the initial evluation epoch should be used in 
+            such cases.
+            For observations it is necessary to provide the epochs.
+
+            :return: epochs/iso-formatted dates for :func:`values`
+            :rtype: list[str]
+            """
+            if isinstance(self._es, str):
+                return [self._es,]
+            return self._es
+
+        @epochs.setter
+        def epochs(self, epochs):
+            self._es = epochs
+
+        @property
+        def distributions(self) -> list:
+            """
+            settable
+
+            The dictionary to define a distribution has to contain
+
+            * the mandatory key ``distr_id`` with an appropriate value (see :class:`mef_agri.evaluation.stats_utils.DISTRIBUTIONS`)
+            * remaining keys according to specified ``distr_id`` (see :func:`mef_agri.evaluation.stats_utils.RVSampler.get_sampled_values`)
+
+            If the distribution varies with time, it can be also a list of 
+            dictionaries with appropriate distribution information (i.e. same 
+            length as :func:`values` and :func:`epochs`).
+            
+            It can provided as one dict (i.e. stationary distribution).
+            In this case, it will be returned as a list with same length as 
+            :func:`values`, when accessing this property.
+
+            :return: definition of the quantity's distribution 
+            :rtype: list[dict]
+            """
+            if isinstance(self._ds, dict):
+                return [self._ds for i in range(len(self.values))]
+            return self._ds
+
+        @distributions.setter
+        def distributions(self, distributions):
+            self._ds = distributions
+
+    def __init__(self, mtree):
+        from ..models.tree import ModelTree
+        from ..models.base import Quantities as Q
+
+        self._mtree:ModelTree = mtree
+        self._mqs:dict = {}
+        mtree.iterate_connected_trees = True
+        mtree.iteration_start = None
+        mtree.iteration_direction = mtree.IDIR_DOWN
+        mtree.iteration_order = mtree.IORDER_H
+        for model in mtree:
+            self._mqs[model.model_id] = {
+                Q.STATE: {}, Q.PARAM: {}, Q.PFUNC: {}, Q.OBS: {}
+            }
 
     @property
-    def model_quantities(self) -> dict:
-        """
-        dictionary with following structure
+    def quantities(self) -> dict:
+        return self._mqs
 
-        .. code-block::
+    def _check_keys(self, keys:tuple[str, str, str]):
+        if not keys[0] in self._mqs.keys():
+            msg = f'`{keys[0]}` is not available as model-id in '
+            msg += '`ModelTreeDefinition.quantities`!'
+            raise KeyError(msg)
+        if not keys[1] in self._mqs[keys[0]].keys():
+            msg = f'`{keys[1]}` is not a valid quantity-type - see '
+            msg += '`mef_agri.models.base.__QS__`!'
+            raise KeyError(msg)
 
-            {
-                'zone': {
-                    'model1': {
-                        'state': {
-                            'state1': {
-                                'values': [...],
-                                'epochs': [...],
-                                'distr': [{...}, ...],
-                                'unit': ....
-                            },
-                            ...
-                        }
-                        'parameter': {
-                            'param1': {
-                                'values': [...],
-                                'epochs': [...],
-                                'distr': [{...}, ...],
-                                'unit': ....
-                            },
-                            ...
-                        },
-                        'observation': {
-                            'obs1': {
-                                'values': [...],
-                                'epochs': [...],
-                                'distr': [{...}, ...],
-                                'unit': ....
-                            }
-                        }
-                    },
-                    'model1.model2': {...},
-                }
-                'crop_1': {
-                    'model1': {...},
-                    ...
-                },
-                'crop_2': {...},
-                ...
-            }
+    def __getitem__(self, keys:tuple[str, str, str]) -> MQDefinition:
+        self._check_keys(keys)
+        if not (keys[2] in self._data[keys[0]][keys[1]].keys()):
+            self._data[keys[0]][keys[1]][keys[2]] = self.MQDefinition(*keys)
+        return self._data[keys[0]][keys[1]][keys[2]]
 
-        :return: dictionary containing the quantity definitions for each model
-        :rtype: dict
-        """
-        return self._qdefs
-
-    @property
-    def model_tree(self) -> dict:
-        """
-        dictionary with the following structure
-
-        .. code-block::
-
-            {
-                'zone': {
-                    'model1': {
-                        'model1.model2': {
-                            'model1.model2.model4': {},
-                            'model1.model2.model5': {
-                                'model1.model2.model5.model6: {...},
-                                'mdoel1.model2.model5.model7: {}
-                            }
-                        },
-                        'model1.model3': {}
-                    },
-                    'model10': {...}
-                },
-                'crop-1': {
-                    'model1': {...}
-                },
-                'crop-2': {...},
-                ...
-            }
-
-        i.e. empty dictionaries at the leaves of the model-tree (no child 
-        models present).
-
-        :return: dictionary representing the model-tree/hierarchy
-        :rtype: dict
-        """
-        return self._mtree
-
-    def add_crop_model(self, crop_model:Model, mid:str):
-        """
-        Add a crop-model respectively its definitions to :func:`model_tree` and 
-        :func:`model_quantities`.
-
-        :param crop_model: class or instance of a crop-model
-        :type crop_model: Model
-        :param mid: model-id from :class:`mef_agri.evaluation.db.EvalDB` (i.e. ``mid`` column which appears in multiple tables of :class:`mef_agri.evaluation.db.DBSchema`)
-        :type mid: str
-        """
-        if isclass(crop_model):
-            crop_model = crop_model()
-        self._mtree[mid] = self._create_model_def(crop_model, self._mtree[mid])
-
-    def set_from_interfaces(self, intfs:list[Interface]):
-        for intf in intfs:
-            self._set_intf_dict(
-                intf.quantities[intf.ZONE_MODEL_KEY],
-                self._qdefs['zone']
-            )
-            for cmdef in intf.quantities[intf.CROP_MODELS_KEY].values():
-                crop = cmdef[intf.CROP_KEY]
-                cult = cmdef[intf.CULT_KEY]
-                sowd = cmdef[intf.SOWDATE_KEY]
-                # TODO use crop, cult and sowd to find mid from self._edb
-                mid = ...
-                self._set_intf_dict(cmdef[intf.CMODEL_QS_KEY], self._qdefs[mid])
-
-    def get_insert_commands(self, eid:int) -> list[str]:
-        cmds = []
-        for mid, mqs in self._qdefs.items():
-            for qtype, qs in mqs.items():
-                for qname, qdef in qs.items():
-                    if None in qdef.values():
-                        continue
-
-                    nvals = len(qdef['values'])
-                    ins_data = dict(
-                        eid=[eid for i in range(nvals)],
-                        name=[qname for i in range(nvals)],
-                        model=[mid for i in range(nvals)],
-                        epoch=qdef['epochs'],
-                        value=qdef['values'],
-                        distr=qdef['distr']
-                    )
-                    if qtype == Q.STATE:
-                        get_sql = self._edb.schema.table_states_def.sql_insert
-                    elif qtype == Q.PARAM:
-                        get_sql = self._edb.schema.table_params_def.sql_insert
-                    elif qtype == Q.OBS:
-                        get_sql = self._edb.schema.table_obs_def.sql_insert
-                    cmds.append(get_sql(**ins_data))
-        return cmds
-
-    def _set_intf_dict(self, iqdefs:dict, mqdefs:dict):
-        """
-        Set a sub-dictionary ``mqdefs`` (being one value of the top-level 
-        entries from :func:`model_quantities`) from the provided dictionary 
-        coming from an instance of :
-        class:`mef_agri.evaluation.interfaces.Interface` containing instances of 
-        :class:`mef_agri.evaluation.interfaces.Interface.MQDefinition`.
-
-        :param iqdefs: dictionary from the evaluation interface
-        :type iqdefs: dict
-        :param mqdefs: dictionary from :func:`model_quantities`
-        :type mqdefs: dict
-        """
-        for qtype, qdefs in iqdefs.items():
-            for qname, qdef in qdefs.items():
-                qd:Interface.MQDefinition = qdef
-                # TODO determine model-id if it is not available in qd
-                # TODO find candidate models based on quantity-name and qd.model_hints
-
-        """
-        for qname in intf.model_quantities:
-        iqdef:Interface.MQDefinition = getattr(intf, qname)
-        mqdef = self._qdefs[iqdef.model][iqdef.qtype][qname]
-        mqdef['values'] = Units.convert(np.array(iqdef.values)).tolist()
-        mqdef['epochs'] = iqdef.epochs
-        mqdef['distr'] = iqdef.distributions
-        self._qdefs[iqdef.model][iqdef.qtype][qname] = mqdef
-        """
-
-    def _create_model_def(self, model:Model, mtree_parent_dict:dict):
-        self._qdefs[model.model_id] = self._get_model_qdefs(model)
-        mtree_parent_dict[model.model_id] = {}
-        for mid in model.model_tree.tree_dict[model.model_id]['child_ids']:
-            mtree_parent_dict[model.model_id] = self._create_model_def(
-                model.model_tree.tree_dict[mid]['ref'], 
-                mtree_parent_dict[model.model_id]
-            )
-        return mtree_parent_dict
-
-    def _get_model_qdefs(self, model:Model) -> dict:
-        ret = {}
-        for qname, qcont in model.qdefs.items():
-            if qcont['qtype'] in (Q.ROUT, Q.DOUT):
-                continue
-            if not qcont['qtype'] in ret.keys():
-                ret[qcont['qtype']] = {}
-            ret[qcont['qtype']][qname] = {
-                'values': None,
-                'epochs': None,
-                'distr': None,
-                'unit': qcont['unit'],
-            }
-        return ret
+    def __setitem__(self, keys:tuple[str, str, str], value:MQDefinition):
+        self._check_keys(keys)
+        if not isinstance(value, self.MQDefinition):
+            msg = 'Value which should be set has to be an instance of '
+            msg += '`ModelTreeDefinition.MQDefinition`!'
+            raise TypeError(msg)
+        self._data[keys[0]][keys[1]][keys[2]] = value

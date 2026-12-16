@@ -18,11 +18,50 @@ class Parent(Base):
 class Child(Parent, OtherBase):
     def __init__(self):
         super().__init__()
+        self._v1 = 1
+        self._v2 = 2
+
+    @property
+    def var1(self):
+        return self._v1
+
+    @var1.setter
+    def var1(self, val):
+        self._v1 = val
+
+    @property
+    def var2(self):
+        return self._v2
+
+    @var2.setter
+    def var2(self, val):
+        self._v2 = val
 
 class Test(object):
     def __init__(self):
-        pass
+        self._data = {
+            'a': {
+                'b': {
+                    'c': None, 
+                    'd': None
+                }
+            },
+            'b': {
+                'c': {
+                    'd': None
+                }
+            }
+        }
 
+    def __getitem__(self, keys) -> Child:
+        return self._data[keys[0]][keys[1]][keys[2]]
+
+    def __setitem__(self, keys, value):
+        if not keys[0] in self._data.keys():
+            self._data[keys[0]] = {}
+        if not keys[1] in self._data[keys[0]].keys():
+            self._data[keys[0]][keys[1]] = {}
+        self._data[keys[0]][keys[1]][keys[2]] = value
 
 def find_bases(cls, bases):
     for base in cls.__bases__:
@@ -32,7 +71,10 @@ def find_bases(cls, bases):
 
 
 if __name__ == '__main__':
-    print(Base == Base)
+    test = Test()
+    test['a', 'b', 'c'] = Child()
+    test['a', 'b', 'c'].var1 = 999
+    print(test['a', 'b', 'c'].var1)
     #module = import_module(Model.__module__)
     #for cname, cont in module.__dict__.items():
     #    if isclass(cont):

@@ -121,8 +121,8 @@ def compute_zone_values(
     corresponds to the zone-names (i.e. ``z.layer_ids``) with values being again 
     dictionaries.
     The second level of keys corresponds to the data-layers (i.e. 
-    ``r.layer_ids``) with values being the median of the pixels which touch the 
-    zone from the first level of keys.
+    ``r.layer_ids``) with values being a representatie value of the pixels which 
+    touch the zone from the first level of keys.
     If ``zname`` is specified, only one dictionary with keys representing the 
     data-layers is returned.
     If ``method=None``, the median will be used to compute the zone value.
@@ -135,7 +135,7 @@ def compute_zone_values(
     :type zone_name: str, optional
     :param method: specify method to compute a representative value for a zone (see :class:`ZONE_VALUE_METHOD`), defaults to None
     :type method: str, optional
-    :return: median values of data-pixels which touch the zones
+    :return: representative values of data-pixels which touch the zones
     :rtype: dict
     """
     if method is None:

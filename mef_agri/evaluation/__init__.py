@@ -13,6 +13,7 @@ class EvalSetup(object):
         from .db import EvalDB
         from .zoning import Zoning
         from ..farming.tasks import ProjectTasksExtension
+        from ..models.base import Model
 
         self._edb:EvalDB = edb
         self._prj:ProjectTasksExtension = prj
@@ -21,12 +22,16 @@ class EvalSetup(object):
         self._zoning:Zoning = self._edb.zoning_data.get_zoning_by_id(
             field, zoning_folder_id
         )
+        self._iepoch = (
+            self._zoning.valid_from - dt.timedelta(days=1.)
+        ).isoformat()
 
         # other internal variables
         self._ins_cmds:list[str] = []
         self._zinfos:DataFrame = None
         self._zdata:dict = {}
         self._mdlifs:dict = {}
+        self._defzm:Model = None
 
     @property
     def zoned_data(self) -> dict:
@@ -34,25 +39,28 @@ class EvalSetup(object):
         Dictionary holding all zoned data being available after calling 
         :func:`initialize`.
 
-        * first level 
+        * first level dict 
         
             * keys corresponds to the :func:`mef_agri.data.interface.data_source_id`
             * values are again dictionaries
 
-        * second level
+        * second level dict
 
             * keys correspond to data epochs
             * values are again dictionaries
 
-        * third level if data-source represents a task is a dictionary with
+        * third level dict - if data-source represents a task
 
             * key ``'numvals'`` with value being output of :func:`mef_agri.evaluation.zoning.utils.compute_zone_values` for the task (i.e. zoned values for all numeric values of all applications in a task)
             * key ``'metadata'`` with value being :func:`mef_agri.farming.tasks.Task.metadata` (i.e. contains all information about task and contained applications/numeric values)
 
-        * third level for other data-sources
+        * third level dict - for other data-sources
 
-            * if a data-source is not further divided into data-types, the value equals the output of :func:`mef_agri.evaluation.zoning.utils.compute_zone_values`
-            * else TODO
+            * output of :func:`mef_agri.evaluation.zoning.utils.compute_zone_values` - if :func:`mef_agri.data.interface.Interface.data_types` is None
+            * else a dictionary for each zone with 
+
+                * keys being the data-type names/ids
+                * values are the outputs of :func:`mef_agri.evaluation.zoning.utils.compute_zone_values`
 
         :return: dictionary containing zoned data for all available data-sources
         :rtype: dict
@@ -101,12 +109,6 @@ class EvalSetup(object):
         :param info: information which should be tagged to the evaluation, defaults to None
         :type info: str, optional
         """
-        def find_bases(cls, bases:list) -> list:
-            for base in cls.__bases__:
-                bases.append(base)
-                bases = find_bases(base)
-            return bases
-
         from .zoning.utils import compute_zone_values, ZONE_VALUE_METHOD
         from ..farming.tasks.sowing import Sowing
         from ..farming.tasks.harvest import Harvest
@@ -127,18 +129,16 @@ class EvalSetup(object):
         self._zinfos['eid'] = [
             last_eid + i + 1 for i in range(len(self._zinfos))
         ]
+
+        # initialize the zone-model which will be used for all zones in 
+        # self.set_up()
         if isclass(zmodel):
-            zmodel = zmodel()
+            self._defzm = zmodel()
         else:
-            zmodel = zmodel.__class__()
-        self._zinfos['zmodel'] = [
-            deepcopy(zmodel) for i in range(len(self._zinfos))
-        ]
+            self._defzm = zmodel.__class__()
 
         ########################################################################
         # create general evaluation information
-        zmname = self._zinfos['zmodel'].values[0].__class__.__name__
-        zmmodule = self._zinfos['zmodel'].values[0].__class__.__module__
         for zcont in self._zinfos.itertuples():
             self._ins_cmds.append(
                 self._edb.schema.table_evals.sql_insert(
@@ -146,8 +146,8 @@ class EvalSetup(object):
                     zid=getattr(zcont, 'zid'), 
                     epoch_start=self._zoning.valid_from.isoformat(),
                     epoch_end=self._zoning.valid_until.isoformat(),
-                    zone_model=zmname,
-                    zone_model_module=zmmodule,
+                    zone_model=self._defzm.__class__.__name__,
+                    zone_model_module=self._defzm.__class__.__module__,
                     info=info if info is not None else '---'
                 )
             )
@@ -215,22 +215,9 @@ class EvalSetup(object):
                         msg += ' cannot add another Harvest-task!'
                         raise ValueError(msg)
 
+                    extend_defzm = True
                     for zcont in self._zinfos.itertuples():
                         for i in range(len(sowinfo['mids'])):
-                            cmobj:Model = sowinfo['cmodels'][i](
-                                model_name=sowinfo['mids'][i]
-                            )
-                            cmobj.model_tree.extra_infos = {
-                                'sowing_date': sowinfo['epoch'],
-                                'harvest_date': epoch,
-                                'crop': sowinfo['crops'][i],
-                                'cultivar': sowinfo['cultivars'][i]
-                            }
-                            zix = self._zinfos['zid'] == zcont.zid
-                            zmdl:Model = self._zinfos[zix]['zmodel']
-                            zmdl.model_tree.connnect(cmobj.model_tree)
-                            self._zinfos.loc[zix, 'zmodel'] = zmdl
-
                             cmname = sowinfo['cmodels'][i].__name__
                             cmmodule = sowinfo['cmodels'][i].__module__
                             self._ins_cmds.append(
@@ -245,6 +232,20 @@ class EvalSetup(object):
                                     epoch_end=epoch
                                 )
                             )
+                            if not extend_defzm:
+                                continue
+
+                            cmobj:Model = sowinfo['cmodels'][i](
+                                model_name=sowinfo['mids'][i]
+                            )
+                            cmobj.model_tree.extra_infos = {
+                                'sowing_date': sowinfo['epoch'],
+                                'harvest_date': epoch,
+                                'crop': sowinfo['crops'][i],
+                                'cultivar': sowinfo['cultivars'][i]
+                            }
+                            self._defzm.model_tree.connnect(cmobj.model_tree)
+                            extend_defzm = False
 
                     sowinfo = None
 
@@ -262,127 +263,173 @@ class EvalSetup(object):
 
         ########################################################################
         # - find possible interfaces for models in model tree
-        # - set default parameters/states if available for a model
         dids_avlbl = self._prj.project.queries.interfaces()[
             self._prj.project.schema.COLS.TDS.DID
         ].values.tolist()
-        create_mdlifs = True
-        for zcont in self._zinfos.itertuples():
-            zmdl:Model = zcont.zmodel
-            zmdl.model_tree.iterate_connected_trees = True
-            zmdl.model_tree.iteration_start = None
-            zmdl.model_tree.iteration_direction = zmdl.model_tree.IDIR_DOWN
-            zmdl.model_tree.iteration_order = zmdl.model_tree.IORDER_H
-
-            for model in zmdl.model_tree:
-                if model.interface_module is None:
+        
+        self._defzm.model_tree.iterate_connected_trees = True
+        self._defzm.model_tree.iteration_start = None
+        self._defzm.model_tree.iteration_direction = \
+            self._defzm.model_tree.IDIR_DOWN
+        self._defzm.model_tree.iteration_order = self._defzm.model_tree.IORDER_H
+        for model in self._defzm.model_tree:
+            if model.interface_module is None:
+                continue
+            
+            # find interfaces (i.e. child classes of `Interface`) in the 
+            # provided module
+            ifm = import_module(model.interface_module)
+            for cont in ifm.__dict__.values():
+                if not isclass(cont):
                     continue
+                bases = self._find_bases(cont, [])
+                if not (Interface in bases):
+                    continue
+                if (
+                    (TaskInterface in bases) or 
+                    (cont.get_data_source_id() in dids_avlbl)
+                ):
+                    if not (model.model_id in self._mdlifs.keys()):
+                        self._mdlifs[model.model_id] = []
+                    self._mdlifs[model.model_id].append(cont)
 
-                # find interfaces (i.e. child classes of `Interface`) in the 
-                # provided module
-                ifm = import_module(model.interface_module)
-                for cont in ifm.__dict__.values():
-                    if not isclass(cont):
-                        continue
-                    bases = find_bases(cont)
-                    if not (Interface in bases):
-                        continue
-                    if (
-                        (TaskInterface in bases) or 
-                        (cont.data_source_id in dids_avlbl)
-                    ):
-                        if create_mdlifs:
-                            if not (model.model_id in self._mdlifs.keys()):
-                                self._mdlifs[model.model_id] = []
-                            self._mdlifs[model.model_id].append(cont)
-
-            create_mdlifs = False
-
-    def set_up(self, ifsel:dict):
+    def set_up(self, ifsel:dict|None=None):
         """
         ``ifsel`` contains the interfaces which should be used for the models 
         in :func:`model_interfaces`.
         I.e. the model-ids/keys in ``ifsel`` and :func:`model_interfaces` have 
         to match!
+        if ``ifsel = None``, the first available interface in 
+        :func:`model_interfaces` will be used to derive input qunatities for the 
+        corresponding model.
 
-        :param ifprefs: TODO
-        :type ifprefs: dict
+        :param ifsel: selected interfaces for models, defaults to None
+        :type ifsel: dict, optional
         """
-        pass
+        from ..models.interfaces import Interface, TaskInterface
+        from ..models.base import Quantities as Q
+        from .mdef import ModelTreeDefinition
 
-    def _process_data(self):
+        ########################################################################
+        # create ifsel from model_interfaces if not provided
+        if ifsel is None:
+            ifsel = {}
+            for key, ifs in self.model_interfaces.items():
+                ifsel[key] = ifs[0]
+
+        mdef = ModelTreeDefinition(deepcopy(self._defzm.model_tree))
+        self._zinfos['mdef'] = [
+            deepcopy(mdef) for i in range(len(self._zinfos))
+        ]
+
+        for zid in self._zinfos['zid'].values:
+            zix = self._zinfos['zid'] == zid
+            mdef:ModelTreeDefinition = self._zinfos.loc[zix, 'mdef'].values[0]
+            zname = self._zinfos.loc[zix, 'zone_name'].values[0]
+            for model in self._defzm.model_tree:
+                if not (model.defaults_module is None):
+                    defp = getattr(
+                        import_module(model.defaults_module), 
+                        model.DEFPARAMS
+                    )
+                    iep = self._iepoch
+                    if ('crop' in model.model_tree.extra_infos.keys()):
+                        defp = defp[model.model_tree.extra_infos['crop']]
+                        iep = model.model_tree.extra_infos['sowing_date']
+                    mdef = self._set_defaults(mdef, model, Q.PARAM, defp, iep)
+
+                    inis = getattr(
+                        import_module(model.defaults_module),
+                        model.INITSTATES
+                    )
+                    mdef = self._set_defaults(mdef, model, Q.STATE, inis, iep)
+
+                    # TODO consider parameter-functions
+
+                if model.model_id in ifsel.keys():
+                    ############################################################
+                    # get interface instance
+                    ifcls = ifsel[model.model_id]
+                    if not isclass(ifcls):
+                        ifcls = ifcls.__class__
+
+                    ############################################################
+                    # zone values for data-source (if not already done)
+                    if not ifcls.get_data_source_id() in self.zoned_data.keys():
+                        self._zone_data(ifcls.get_data_source_id())
+
+                    ############################################################
+                    # process the interface and zoned-data per zone
+                    bases = self._find_bases(ifcls, [])
+                    intf:Interface = ifcls(model.model_id)
+                    data = deepcopy(self._zdata[intf.data_source_id])
+                    for epoch, edata in self._zdata[intf.data_source_id].items():
+                        if (TaskInterface in bases):
+                            zdata = edata['numvals'][zname]
+                            data[epoch]['numvals'] = zdata
+                        else:
+                            zdata = edata[zname]
+                            data[epoch] = zdata
+                    intf.process_data(data, mdef)
+
+            self._zinfos.loc[zix, 'mdef'] = mdef
+
+    def _set_defaults(self, mdef, model, qtype, defs, epoch):
+        for qname, qinfo in defs.items():
+            qdef = mdef.MQDefinition(
+                model.model_id, qtype, qname, ...  # TODO get unit from model
+            )
+            qdef.epochs = epoch
+            qdef.values = qinfo['value']
+            qdef.distributions = qinfo['distr']
+            mdef[qdef.mdef_key] = qdef
+        return mdef
+
+    def _zone_data(self, did:str):
         from .zoning.utils import compute_zone_values
-            
+
         data = self._prj.project.get_data(
             self._zoning.valid_from, self._zoning.valid_until, 
-            dids=list(self._dintfs.keys()), fields=self._field
-        )
-            
-        init_epoch = (
-            self._zoning.valid_from - dt.timedelta(days=1.)
-        ).isoformat()
-        for zcont in self._zinfos.itertuples():
-            # initialize reset mq-definitions of all data-interfaces
-            for intf in self._dintfs.values():
-                intf.initialize_model_quantities()
-
-            for did, ifdata in data.items():
-                dif = self._prj.project.interfaces[did]   # data interface
-                eif = self._dintfs[did]   # evaluation interface
-
-                # process data depending on if it is static and if it is 
-                # separated into further data-types
-                zoned_data = None
-                if dif.static_data and (dif.data_types is None):
-                    zdata = compute_zone_values(
-                        ifdata[self._field], self._zoning, 
-                        zone_name=zcont.zone_name, method=eif.zone_value_method
-                    )
-                    zoned_data = {init_epoch: zdata}
-    
-                elif dif.static_data and isinstance(dif.data_types, list):
-                    zoned_data = dict(zip(
-                        ifdata[self._field].keys(), 
-                        [None for i in range(len(ifdata[self._field]))]
-                    ))
-                    for dtype, dtdata in ifdata[self._field].items():
-                        zdata = compute_zone_values(
-                            dtdata, self._zoning, zone_name=zcont.zone_name,
-                            method=eif.zone_value_method
-                        )
-                        zoned_data[dtype] = zdata
-                    zoned_data = {init_epoch: zoned_data}
-    
-                else:
-                    zoned_data = dict(zip(
-                        ifdata[self._field].keys(),  # epochs
-                        [None for i in range(len(ifdata[self._field]))]
-                    ))
-                    for epoch, edata in ifdata[self._field].items():
-                        if dif.data_types is None:
-                            zoned_data[epoch] = compute_zone_values(
-                                edata, self._zoning, 
-                                zone_name=zcont.zone_name,
-                                method=eif.zone_value_method
-                            )
-                        else:
-                            zoned_data[epoch] = dict(zip(
-                                edata.keys(),
-                                [None for i in range(len(edata))]
-                            ))
-                            for dtype, dtdata in edata.items():
-                                zoned_data[epoch][dtype] = \
-                                compute_zone_values(
-                                    dtdata, self._zoning, 
-                                    zone_name=zcont.zone_name,
-                                    method=eif.zone_value_method
-                                )
-    
-                eif.process_data(zoned_data)
-            self._mdefs[zcont.zone_name].set_from_interfaces(
-                list(self._dintfs.values())
+            dids=did, fields=self._field
+        )[did][self._field]
+        
+        ifdata = self._prj.project.interfaces[did]
+        self._zdata[did] = {}
+        if ifdata.static_data and (ifdata.data_types is None):
+            self._zdata[did][self._iepoch] = compute_zone_values(
+                data, self._zoning, method=ifdata.zoning_value_method
             )
+        elif ifdata.static_data and isinstance(ifdata.data_types, list):
+            self._zone_dtype_data(
+                did, self._iepoch, data, ifdata.zoning_value_method
+            )
+        elif not ifdata.static_data and (ifdata.data_types is None):
+            for epoch, edata in data.items():
+                self._zdata[did][epoch] = compute_zone_values(
+                    edata, self._zoning, method=ifdata.zoning_value_method
+                )
+        else:
+            for epoch, edata in data.items():
+                self._zone_dtype_data(
+                    did, epoch, edata, ifdata.zoning_value_method
+                )
 
-    def save_eval_defs(self):
-        # TODO
-        self._edb.execute_many(self._ins_cmds)
+    def _zone_dtype_data(self, did:str, epoch:str, data:dict, zmeth:str):
+        from ..evaluation.zoning.utils import compute_zone_values
+
+        self._zdata[did][epoch] = None
+        for dtype, dtdata in data.items():
+            zdata_dt = compute_zone_values(dtdata, self._zoning, method=zmeth)
+            if self._zdata[did][epoch] is None:
+                self._zdata[did][epoch] = dict(zip(
+                    zdata_dt.keys(), 
+                    [{} for i in range(len(zdata_dt.keys()))]
+                ))
+            for zname, zdata in zdata_dt.items():
+                self._zdata[did][epoch][zname][dtype] = zdata
+
+    def _find_bases(self, cls, bases:list) -> list:
+        for base in cls.__bases__:
+            bases.append(base)
+            bases = self._find_bases(base, bases)
+        return bases
