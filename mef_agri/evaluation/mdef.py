@@ -109,11 +109,12 @@ class ModelTreeDefinition(object):
         def distributions(self, distributions):
             self._ds = distributions
 
-    def __init__(self, mtree):
+    def __init__(self, mtree, init_epoch:str):
         from ..models.tree import ModelTree
         from ..models.base import Quantities as Q
 
         self._mtree:ModelTree = mtree
+        self._iepoch:str = init_epoch
         self._mqs:dict = {}
         mtree.iterate_connected_trees = True
         mtree.iteration_start = None
@@ -127,6 +128,14 @@ class ModelTreeDefinition(object):
     @property
     def quantities(self) -> dict:
         return self._mqs
+
+    @property
+    def initial_epoch(self) -> str:
+        """
+        :return: iso-formatted date-string with initial epoch of model-tree-definition (one day before first evaluation epoch)
+        :rtype: str
+        """
+        return self._iepoch
 
     def _check_keys(self, keys:tuple[str, str, str]):
         if not keys[0] in self._mqs.keys():

@@ -11,6 +11,16 @@ class Interface(object):
         self._did:str = None
 
     @property
+    def model_id(self) -> str:
+        """
+        Model-id
+
+        :return: _description_
+        :rtype: str
+        """
+        return self._mid
+
+    @property
     def data_source_id(self) -> str:
         """
         settable - fix it in the constructor of the child class
@@ -57,6 +67,8 @@ class Interface(object):
         :type data: dict
         :param mdef: instance containing the model-tree and model-quantity definitions
         :type mdef: mef_agri.evaluation.mdef.ModelTreeDefinition
+        :return: updated instance containing the model-tree and model-quantity definitions
+        :rtype: mef_agri.evaluation.mdef.ModelTreeDefinition
         """
         pass
 
@@ -88,11 +100,14 @@ class TaskInterface(Interface):
         :type data: dict
         :param mdef: instance containing the model-tree and model-quantity definitions
         :type mdef: mef_agri.evaluation.mdef.ModelTreeDefinition
+        :return: updated instance containing the model-tree and model-quantity definitions
+        :rtype: mef_agri.evaluation.mdef.ModelTreeDefinition
         """
         for epoch, tdata in data.items():
             appls = self._get_appls(tdata['numvals'], tdata['metadata'])
             for appl in appls:
                 self._process_appl(appl, tdata['metadata'], epoch, mdef)
+        return mdef
 
     def _process_appl(self, appl:Application, meta:dict, epoch:str, mdef):
         pass

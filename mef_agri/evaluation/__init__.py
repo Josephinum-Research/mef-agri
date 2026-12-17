@@ -317,7 +317,9 @@ class EvalSetup(object):
             for key, ifs in self.model_interfaces.items():
                 ifsel[key] = ifs[0]
 
-        mdef = ModelTreeDefinition(deepcopy(self._defzm.model_tree))
+        mdef = ModelTreeDefinition(
+            deepcopy(self._defzm.model_tree), self._iepoch
+        )
         self._zinfos['mdef'] = [
             deepcopy(mdef) for i in range(len(self._zinfos))
         ]
