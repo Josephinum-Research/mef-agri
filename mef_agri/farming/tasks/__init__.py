@@ -8,7 +8,7 @@ from shutil import rmtree
 
 from ...utils.raster import GeoRaster, bbox_from_gdf
 from ...utils.misc import PixelUnits, check_date, check_time
-from ...data.project import ProjectData, DB
+from ...data.project import ProjectData, DBSchema as DBS, DBQueries as DBQ
 
 
 class ProjectTasksExtension(object):
@@ -69,7 +69,7 @@ class ProjectTasksExtension(object):
         if not task.set_up:
             task.layer_index = 0
             field = self._prj.fields[
-                self._prj.fields[DB.TBL_FIELDS.COL_FIELDNAME] == field_name
+                self._prj.fields[DBS.COLS.TF.FNAME] == field_name
             ]
             task.set_up_task(field)
         task.save_geotiff(sdir)
@@ -97,7 +97,7 @@ class ProjectTasksExtension(object):
         """
         fields = self._prj._prepare_list(
             fields, 
-            self._prj.fields[DB.TBL_FIELDS.COL_FIELDNAME].values.tolist()
+            self._prj.fields[DBS.COLS.TF.FNAME].values.tolist()
         )
         if isinstance(tstart, datetime.date):
             tstart = tstart.isoformat()

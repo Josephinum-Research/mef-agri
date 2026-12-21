@@ -8,8 +8,8 @@ from .....requ import Requirement
 class Uptake(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        from .defaults import initial_states
-        self.defaults_module = initial_states.__module__
+        from . import defaults
+        self.defaults_module = defaults.__name__
 
     @Model.is_quantity(Q.STATE, U.kg_ha)
     def nitrogen_sum(self) -> np.ndarray:

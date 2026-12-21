@@ -244,7 +244,7 @@ class Evapotranspiration_V2009(Model):
 
     @Model.is_required(
         'soil_cover_index', U.none, model_hints=['soil', 'surface'], 
-        unique=True, model_constraint=SearchConstraint.Constraints.NEAREST_UP_
+        unique=True, search_constraint=SearchConstraint.Constraints.NEAREST_UP_
     )
     def sci(self) -> Requirement:
         r"""

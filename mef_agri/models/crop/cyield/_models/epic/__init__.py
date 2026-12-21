@@ -15,10 +15,10 @@ class Yield(Model):
     kwargs :math:`\rightarrow` see :class:`mef_agri.models.base.Model`
     """
     def __init__(self, **kwargs):
-        from .defaults import default_parameters
+        from . import defaults
         super().__init__(**kwargs)
         self._zv:np.ndarray = None
-        self.defaults_module = default_parameters.__module__
+        self.defaults_module = defaults.__name__
 
     @Model.is_quantity(Q.ROUT, U.frac)
     def harvest_index(self) -> np.ndarray:
@@ -72,7 +72,7 @@ class Yield(Model):
 
     @Model.is_required(
             'biomass_aboveground', U.t_ha, model_hints=['crop'],
-            model_constraint=C.Constraints.NEAREST_UP_,
+            search_constraint=C.Constraints.NEAREST_UP_,
             in_tree=True, unique=True
         )
     def bmag(self) -> Requirement:
@@ -164,28 +164,6 @@ class Yield_Stressed(Yield):
     """
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-
-    @Model.is_quantity(Q.ROUT, U.none)
-    def heat_unit_factor(self) -> np.ndarray:
-        r"""
-        MQ - Random Output
-
-        :math:`c_{\textrm{Y-huf},k}\ [\ ]` - [R2]_ (equ. 63)
-
-        :return: heat unit factor for yield/harvest index 
-        :rtype: numpy.ndarray
-        """
-
-    @Model.is_quantity(Q.ROUT, U.frac)
-    def harvest_index(self) -> np.ndarray:
-        r"""
-        MQ - Random Output
-
-        :math:`c_{\textrm{Y-hi},k}\ [\ ]` - [R2]_ (equ. 62)
-
-        :return: harvest index 
-        :rtype: numpy.ndarray
-        """
 
     @Model.is_quantity(Q.PARAM, U.none)
     def water_stress_influence(self) -> np.ndarray:

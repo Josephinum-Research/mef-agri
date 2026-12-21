@@ -1014,7 +1014,7 @@ class ModelTree(object):
             return candidates, maxmatches
 
         self.iteration_direction = self.IDIR_DOWN
-        self.iteration_order = self.IORDER_HORIZONTAL
+        self.iteration_order = self.IORDER_H
 
         candidates, maxmatches = [], 0
         if tree_id is not None:

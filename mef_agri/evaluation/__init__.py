@@ -372,7 +372,7 @@ class EvalSetup(object):
                         else:
                             zdata = edata[zname]
                             data[epoch] = zdata
-                    intf.process_data(data, mdef)
+                    mdef = intf.process_data(data, mdef)
 
             self._zinfos.loc[zix, 'mdef'] = mdef
 

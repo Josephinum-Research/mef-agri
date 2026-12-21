@@ -5,13 +5,15 @@ from PyQt5.QtCore import (
     Qt, QDate, QObject, QThread, pyqtSignal, pyqtSlot
 )
 from datetime import date
+from multiprocessing import cpu_count
 
 from ..utils.widgets import NonProjectTab
-from ....data.project import DB
+from ....data.project import DBSchema as DBS
 from ..project import ProjectDataGUI
 
 
 class _TEXT:
+    LBL_PRCS = 'use processes'
     LBL_INIT = 'no project selected!'
     LBL_ADD_DATA = 'add data'
     LBL_AVLBL_DATA = 'available data'
@@ -99,6 +101,7 @@ class PrjAddDataWorker(QObject):
         self._ep2:date = None
         self._dids:list[str] = None
         self._flds:list[str] = None
+        self._nprcs:int = None
 
     @property
     def first_epoch(self) -> date:
@@ -144,6 +147,14 @@ class PrjAddDataWorker(QObject):
         elif isinstance(val, list):
             self._flds = val
 
+    @property
+    def n_processes(self) -> int:
+        return self._nprcs
+
+    @n_processes.setter
+    def n_processes(self, nprcs):
+        self._nprcs = nprcs
+
     @pyqtSlot(str)
     def _pfield_changed(self, fname):
         self.fieldChanged.emit(fname)
@@ -167,7 +178,7 @@ class PrjAddDataWorker(QObject):
     def prj_add_data(self):
         self._pd.add_data(
             self.first_epoch, self.last_epoch, dids=self._dids, 
-            fields=self._flds
+            fields=self._flds, nprcs=self.n_processes
         )
         self.addDataFinished.emit()
 
@@ -182,6 +193,7 @@ class DataTab(NonProjectTab):
         self._ep2_add:str = None
         self._flds:list[str] | str = None
         self._dids:list[str] | str = None
+        self._nprcs = None
 
         # initialize grid layout and set extents
         self.layout_main = QGridLayout()
@@ -200,6 +212,13 @@ class DataTab(NonProjectTab):
         self._lbl_add = QLabel(_TEXT.LBL_ADD_DATA)
         self._lbl_add.setAlignment(Qt.AlignmentFlag.AlignBottom)
         self.layout_main.addWidget(self._lbl_add, 0, 0)
+        self._lbl_prcs = QLabel(_TEXT.LBL_PRCS)
+        self._lbl_prcs.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.layout_main.addWidget(self._lbl_prcs, 0, 3)
+        self._dd_prcs = QComboBox()
+        self._dd_prcs.setStyleSheet(_STYLE.DDS_ADD)
+        self._dd_prcs.currentTextChanged.connect(self._set_number_of_processes)
+        self.layout_main.addWidget(self._dd_prcs, 0, 4)
         self._lbl_aux1 = QLabel('')
         self._lbl_aux1.setStyleSheet(_STYLE.LBL_AUX)
         self.layout_main.addWidget(self._lbl_aux1, 1, 0, 3, 5)
@@ -280,9 +299,16 @@ class DataTab(NonProjectTab):
 
     def init_tab(self):
         super().init_tab()
+
+        # set possible number of processes
+        self._dd_prcs.setPlaceholderText(
+            str(int(cpu_count() / 2)) + ' (default)'
+        )
+        for i in range(cpu_count()):
+            self._dd_prcs.addItem(str(i + 1))
         
         # set fields in comobbox
-        fnames = self.store.project_data.fields[DB.TBL_FIELDS.COL_FIELDNAME]
+        fnames = self.store.project_data.fields[DBS.COLS.TF.FNAME]
         for fname in fnames:
             if self._flds is None:
                 self._flds = fname
@@ -361,7 +387,7 @@ class DataTab(NonProjectTab):
     def _fields_add(self):
         if self._dd_fld.currentText() == 'all':
             self._flds = self.store.project_data.fields[
-                DB.TBL_FIELDS.COL_FIELDNAME
+                DBS.COLS.TF.FNAME
             ].values.tolist()
         else:            
             self._flds = self._dd_fld.currentText()
@@ -371,6 +397,9 @@ class DataTab(NonProjectTab):
             self._dids = list(self.store.project_data.interfaces.keys())
         else:
             self._dids = self._dd_data.currentText()
+
+    def _set_number_of_processes(self):
+        self._nprcs = int(self._dd_prcs.currentText())
     
     def _add_data(self):
         # cleart text output
@@ -383,5 +412,6 @@ class DataTab(NonProjectTab):
         self._wprj.last_epoch = self._ep2_add
         self._wprj.fields = self._flds
         self._wprj.interfaces = self._dids
+        self._wprj.n_processes = self._nprcs
         # start thread
         self._tprj.start()

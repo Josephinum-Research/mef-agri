@@ -190,7 +190,11 @@ class Model(object):
         if not hasattr(self, 'decorators'):
             self.decorators = MODEL_DECORATORS
         dms = self._get_decorated_methods()
+        print('===============================================================')
+        print(self._mid)
+        print(''.join(['-' for i in range(len(self._mid))]))
         for dm in dms:
+            print(dm)
             getattr(self, dm)()
         self._cinit = True  # set flag to True such that the condition itself is called in the is_condition-decorator
 
@@ -567,7 +571,7 @@ class Model(object):
                     return
 
                 cgrp:list = parent_obj._cgrps[group]['models']
-                cgix:list = parent_obj._cgixs[group]['ix']
+                cgix:list = parent_obj._cgrps[group]['ix']
                 if group_pos is None:
                     cgrp.append(func.__name__)
                     cgix.append(group_pos)
@@ -578,7 +582,7 @@ class Model(object):
                             cgix = cgix[:ix] + [group_pos,] + cgix[ix:]
                             break
                 parent_obj._cgrps[group]['models'] = cgrp
-                parent_obj._cgixs[group]['ix'] = cgix
+                parent_obj._cgrps[group]['ix'] = cgix
             return wrapper        
         return decorator_is_child_model
 

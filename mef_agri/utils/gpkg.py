@@ -461,7 +461,7 @@ class SQLTable(object):
                 tpls = ['(' for i in range(n)]
 
             # extend tuple-strings for insert-command
-            if self.columns[attr] == 'TEXT':
+            if (self.columns[attr] == 'TEXT') or ('CHAR' in self.columns[attr]):
                 tpls = \
             [tpls[i] + DB.insert_text(str(vals[i])) + ', ' for i in range(n)]
             else:

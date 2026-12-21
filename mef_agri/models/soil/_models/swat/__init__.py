@@ -1,9 +1,10 @@
 import numpy as np
 
-from ... import SoilModel
+from ...base import SoilModel
 from ....base import Model, Quantities as Q
 from ....utils import Units as U
 from ....requ import Requirement
+from ....tree import SearchConstraint as SC
 from ...layer import Layer_SWAT_V2009
 from ...supply import Supply_EPIC
 from ...surface import Surface_SWAT_V2009
@@ -107,8 +108,7 @@ def saturation_from_clay_content(clay_cont):
     return np.interp(clay_cont, DEFAULT_VALUES.CLAYVALS, DEFAULT_VALUES.SATVALS)
 
 
-# TODO
-class Soil_V2009(Model):
+class Soil_V2009(SoilModel):
     r"""
     Herein, soil porosity and water content at saturation are assumed to be 
     equal, which is also stated in [R1]_ section 2:3.1 in the paragraph above 
@@ -126,14 +126,8 @@ class Soil_V2009(Model):
     kwargs :math:`\rightarrow` :class:`mef_agri.models.base.Model`
 
     """
-    LAYER_MODEL_NAMES = ['layer01', 'layer02', 'layer03', 'layer04', 'layer05']
-    
-
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.layers = [
-            self.layer01, self.layer02, self.layer03, self.layer04, self.layer05
-        ]
         self._zv:np.ndarray = None
 
     ############################################################################
@@ -449,8 +443,10 @@ class Soil_V2009(Model):
 
     ############################################################################
     # CHILD MODELS
-    @Model.is_child_model(Layer_V2009)
-    def layer01(self) -> Layer_V2009:
+    @Model.is_child_model(
+        Layer_SWAT_V2009, group=SoilModel.LAYER_GROUP, group_pos=0
+    )
+    def layer01(self) -> Layer_SWAT_V2009:
         """
         Child Model
 
@@ -458,8 +454,10 @@ class Soil_V2009(Model):
         :rtype: Layer_V2009
         """
 
-    @Model.is_child_model(Layer_V2009)
-    def layer02(self) -> Layer_V2009:
+    @Model.is_child_model(
+        Layer_SWAT_V2009, group=SoilModel.LAYER_GROUP, group_pos=1
+    )
+    def layer02(self) -> Layer_SWAT_V2009:
         """
         Child Model
         
@@ -467,8 +465,10 @@ class Soil_V2009(Model):
         :rtype: Layer_V2009
         """
         
-    @Model.is_child_model(Layer_V2009)
-    def layer03(self) -> Layer_V2009:
+    @Model.is_child_model(
+        Layer_SWAT_V2009, group=SoilModel.LAYER_GROUP, group_pos=2
+    )
+    def layer03(self) -> Layer_SWAT_V2009:
         """
         Child Model
         
@@ -476,8 +476,10 @@ class Soil_V2009(Model):
         :rtype: Layer_V2009
         """
 
-    @Model.is_child_model(Layer_V2009)
-    def layer04(self) -> Layer_V2009:
+    @Model.is_child_model(
+        Layer_SWAT_V2009, group=SoilModel.LAYER_GROUP, group_pos=3
+    )
+    def layer04(self) -> Layer_SWAT_V2009:
         """
         Child Model
         
@@ -485,8 +487,10 @@ class Soil_V2009(Model):
         :rtype: Layer_V2009
         """
     
-    @Model.is_child_model(Layer_V2009)
-    def layer05(self) -> Layer_V2009:
+    @Model.is_child_model(
+        Layer_SWAT_V2009, group=SoilModel.LAYER_GROUP, group_pos=4
+    )
+    def layer05(self) -> Layer_SWAT_V2009:
         """
         Child Model
         
@@ -494,8 +498,8 @@ class Soil_V2009(Model):
         :rtype: Layer_V2009
         """
 
-    @Model.is_child_model(Surface_V2009)
-    def surface(self) -> Surface_V2009:
+    @Model.is_child_model(Surface_SWAT_V2009)
+    def surface(self) -> Surface_SWAT_V2009:
         """
         Child Model
         
@@ -505,10 +509,13 @@ class Soil_V2009(Model):
 
     ############################################################################
     # REQUIRED QUANTITIES
-    @Model.is_required('water_canopy', 'zone.soil.surface.water', unit=U.mm)
+    @Model.is_required(
+        'water_canopy', unit=U.mm, model_hints=['soil', 'surface', 'water'],
+        search_constraint=SC.Constraints.DOWNSTREAM_, unique=True, in_tree=True
+    )
     def wcan(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface.water'``
+        RQ
 
         :math:`s_{\textrm{W-c},k}\ [mm]`
 
@@ -516,10 +523,13 @@ class Soil_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('runoff', 'zone.soil.surface.water', unit=U.mm_day)
+    @Model.is_required(
+        'runoff', unit=U.mm_day, model_hints=['soil', 'surface', 'water'],
+        search_constraint=SC.Constraints.DOWNSTREAM, unique=True, in_tree=True
+    )
     def wro(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface.water'``
+        RQ
 
         :math:`s_{\textrm{W-ro},k}\ [\frac{mm}{day}]`
 
@@ -527,10 +537,13 @@ class Soil_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water', 'crop.uptake', unit=U.mm_day)
+    @Model.is_required(
+        'water', unit=U.mm_day, model_hints=['crop', 'uptake'], 
+        unique=False, in_tree=False
+    )
     def wupt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.uptake'``
+        RQ
 
         :math:`c_{\textrm{W-upt},k}\ [\frac{mm}{day}]`
 
@@ -538,10 +551,13 @@ class Soil_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('precipitation_sum', 'zone.atmosphere.weather', unit=U.mm_m2xday)
+    @Model.is_required(
+        'precipitation_sum', unit=U.mm_m2xday, 
+        model_hints=['atmosphere', 'weather'], unique=True, in_tree=True
+    )
     def prec(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmoshpere.weather'``
+        RQ
 
         :math:`a_{\textrm{prec},k}\ [\frac{mm}{m^2\cdot day}]`
 
@@ -566,6 +582,7 @@ class Soil_V2009(Model):
         :param epoch: initialization epoch
         :type epoch: datetime.date
         """
+        self.max_depth = np.mean(self.rooting_depth_max)
         super().initialize(epoch)
         self._zv = np.zeros((self.model_tree.n_particles,))
         self._ov = np.ones((self.model_tree.n_particles,))
@@ -592,8 +609,6 @@ class Soil_V2009(Model):
 
         # initialize surface
         self.surface.initialize(epoch)
-        # initialize layer dimensions
-        self = init_layer_dimensions(self, self.rooting_depth_max)
         # intialize layer models
         for layer in self.layers:
             layer.initialize(epoch)
@@ -759,8 +774,8 @@ class Soil_V2009(Model):
         self.water_loss = self.wro.value + self.water_evaporated
         self.water_loss += self.water_percolated
         if cp:
-            if not np.isin(True, np.isnan(self.wupt.value)):
-                self.water_loss += self.wupt.value
+            if not np.isin(True, np.isnan(self.wupt.sum)):
+                self.water_loss += self.wupt.sum
         self.water_balance = self.water_change - (
             self.prec.value - self.water_loss)
 

@@ -238,7 +238,6 @@ class Requirement(object):
         :param in_tree: flag to indicate that corresponding model should only be searched in the same model-tree, defaults to True
         :type in_tree: bool, optional
         """
-        from .tree import SearchConstraint
         from .base import Model
 
         self._qname:str = qname
@@ -252,16 +251,8 @@ class Requirement(object):
         if isinstance(model_hints, str):
             model_hints = [model_hints,]
         self._mh:list[str]|None = model_hints
-        self._sc:SearchConstraint|None = None
-        if search_constraint is not None:
-            self._sc = SearchConstraint()
-            self._sc.constraint = search_constraint
-            if search_node_def is None:
-                self._sc.node = self._rmdl.model_id
-            else:
-                self._sc.node = search_node_def.get_model_id(
-                    self._rmdl.model_tree
-                )
+        self._scc:int|None = search_constraint
+        self._scn:SearchNodeDef|None = search_node_def
 
         self._mvgm:str = None
         self._mvsm:str = None
@@ -353,6 +344,8 @@ class Requirement(object):
         appropriately set.
         If not an exception is raised.
         """
+        from .tree import SearchConstraint
+
         err_prefix = f'\tRequesting model -> {self._rmdl.__class__.__name__}\n'
         err_prefix = f'\tQuantity name -> {self._qname} [{self._qunit}]\n'
 
@@ -372,9 +365,16 @@ class Requirement(object):
             return
 
         try:
+            if self._scc is not None:
+                sc = SearchConstraint()
+                sc.constraint = self._scc
+                if self._scn is None:
+                    sc.node = self._rmdl.model_id
+                else:
+                    sc.node = self._scn.get_model_id(self._rmdl.model_tree)
             mids = tree.find_model_ids_by_quantity(
                 self._qname, self._qunit, model_hints=self._mh, 
-                constraint=self._sc, exclude_connected_trees=self._intree
+                constraint=sc, exclude_connected_trees=self._intree
             )
         except Exception as exc:
             raise RequirementError(err_prefix + str(exc))

@@ -12,8 +12,8 @@ class Leaves(Model):
     """
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        from .defaults import default_parameters
-        self.defaults_module = default_parameters.__module__
+        from . import defaults
+        self.defaults_module = defaults.__name__
         self._laild:np.ndarray = None  # value of lai when leaf decline starts
         self._hufl_prv:np.ndarray = None  # daily change of leaves heat-unit-factor
 

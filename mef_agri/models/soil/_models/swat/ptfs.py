@@ -1,9 +1,5 @@
 from numpy import exp
 
-from ....data.ebod_austria.ebod import EBOD_DATA
-from ...stats_utils import DISTRIBUTIONS
-
-
 r"""
 
 [1]

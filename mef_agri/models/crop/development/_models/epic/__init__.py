@@ -14,11 +14,11 @@ class Development(Model):
     kwargs :math:`\rightarrow` see :class:`mef_agri.models.base.Model`
     """
     def __init__(self, **kwargs):
-        from .defaults import default_parameters
+        from . import defaults
         super().__init__(**kwargs)
         self._zv:np.ndarray = None
         self.winter_dormancy:bool = None
-        self.defaults_module = default_parameters.__module__
+        self.defaults_module = defaults.__name__
 
     @Model.is_quantity(Q.STATE, U.frac)
     def heat_unit_index(self) -> np.ndarray:

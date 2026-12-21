@@ -12,7 +12,7 @@ from . import ZoningMenu
 from ..conn.msgs import Messages
 from ..utils.widgets import NonProjectTab, ComboBox
 from ..map import MapSources
-from ....data.project import DB as PrjDB
+from ....data.project import DBSchema as DBS
 from ....evaluation.db import EvalDB
 from ....evaluation.zoning import Zoning
 
@@ -307,7 +307,7 @@ class ZoningTab(NonProjectTab):
 
     def _get_field_gdf(self) -> GeoDataFrame:
         cond = self.store.project_data.fields[
-            PrjDB.TBL_FIELDS.COL_FIELDNAME
+            DBS.COLS.TF.FNAME
         ] == self._active_field
         return self.store.project_data.fields[cond]
 

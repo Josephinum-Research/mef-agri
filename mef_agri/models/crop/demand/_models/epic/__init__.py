@@ -9,8 +9,8 @@ from .....tree import SearchConstraint as SC
 class Demand(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        from .defaults import default_parameters
-        self.defaults_module = default_parameters.__module__
+        from . import defaults
+        self.defaults_module = defaults.__name__
 
     @Model.is_quantity(Q.ROUT, U.mm_day)
     def water(self) -> np.ndarray:
@@ -118,9 +118,9 @@ class Demand(Model):
         """
 
     @Model.is_required(
-            'biomass', U.t_ha, model_constraint=SC.Constraints.NEAREST_UP,
-            unique=True, in_tree=True
-        )
+        'biomass', U.t_ha, search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def bmt(self) -> Requirement:
         r"""
         required quantity

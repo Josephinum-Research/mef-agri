@@ -352,7 +352,10 @@ class ProjectData(Geopackage):
             intf_module=data_intf.__class__.__module__
         ))
 
-    def add_data(self, tstart:date, tstop:date, dids=None, fields=None) -> None:
+    def add_data(
+            self, tstart:date, tstop:date, dids=None, fields=None,
+            nprcs:int=None
+        ) -> None:
         """
         Method which requests/downloads data from corresponding data-sources and 
         saves them locally as GeoTIFF files in the project folder structure. 
@@ -369,16 +372,21 @@ class ProjectData(Geopackage):
         :type dids: list[str] or str, optional
         :param fields: name of the fields, defaults to None
         :type fields: list[str] or str, optional
+        :param nprcs: number processes to be used by the interfaces, defaults to None
+        :type nprcs: int, optional
         """
-        # prepare dids and fields
+        # prepare dids and 
         dids = self._prepare_list(dids, list(self.interfaces.keys()))
         fields = self._prepare_list(
             fields, self.fields[self.schema.COLS.TF.FNAME].values.tolist()
         )
         
         # get data from interfaces
+        from .interface import Interface
         for did in dids:
-            di = self._dis[did]
+            di:Interface = self._dis[did]
+            if nprcs is not None:
+                di.n_processes = nprcs
             di.connect_project_progress(self)
             dspath = os.path.join(
                 self._pdir, self.DATA_DIRECTORY, di.data_source_id
@@ -419,13 +427,13 @@ class ProjectData(Geopackage):
             di.prj_add_data(fpath, aoi)
 
             self.execute(
-                self.schema.table_data_available.sql_insert({
+                self.schema.table_data_available.sql_insert(**{
                     self.schema.COLS.TDA.DID: did,
                     self.schema.COLS.TDA.FIELD: field
                 })
             )
             self.execute(
-                self.schema.table_data_epochs.sql_insert({
+                self.schema.table_data_epochs.sql_insert(**{
                     self.schema.COLS.TDE.DID: did,
                     self.schema.COLS.TDE.FIELD: field,
                     self.schema.COLS.TDE.EPOCH: date.today().isoformat()
@@ -490,7 +498,7 @@ class ProjectData(Geopackage):
         # write epochs with available data to .gpkg
         if do_ins_deps:
             ctde = self.schema.COLS.TDE
-            self.execute(self.schema.table_data_epochs.sql_insert({
+            self.execute(self.schema.table_data_epochs.sql_insert(**{
                 ctde.DID: [did for i in range(len(epochs_all))],
                 ctde.FIELD: [field for i in range(len(epochs_all))],
                 ctde.EPOCH: [epoch.isoformat() for epoch in epochs_all]
@@ -504,7 +512,7 @@ class ProjectData(Geopackage):
         self.execute_pending(cdel)
         try:
             ctda = self.schema.COLS.TDA
-            self.execute_pending(self.schema.table_data_available.sql_insert({
+            self.execute_pending(self.schema.table_data_available.sql_insert(**{
                 ctda.DID: [did for i in range(len(trngs_new))],
                 ctda.FIELD: [field for i in range(len(trngs_new))],
                 ctda.TSTART: [trng[0].isoformat() for trng in trngs_new],

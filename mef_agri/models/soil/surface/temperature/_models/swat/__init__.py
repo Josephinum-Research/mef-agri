@@ -4,6 +4,7 @@ from ......base import Model, Quantities as Q
 from ......utils import Units as U
 from ......requ import Requirement, SearchNodeDef
 from ......tree import SearchConstraint as SC
+from ......soil.base import SoilModel
 
 
 class Temperature_V2009(Model):
@@ -102,7 +103,7 @@ class Temperature_V2009(Model):
 
     @Model.is_required(
         'albedo', U.frac, model_hints=['soil', 'surface'], unique=True, 
-        model_constraint=SC.Constraints.NEAREST_UP_
+        search_constraint=SC.Constraints.NEAREST_UP_
     )
     def albedo(self) -> Requirement:
         r"""
@@ -119,7 +120,8 @@ class Temperature_V2009(Model):
         U.degC, 
         model_hints=['soil', 'layer', 'temperature'],
         search_node_def=SearchNodeDef.in_group(
-            'layer', 0, parent_hints=['zone', 'soil'], in_tree=True
+            SoilModel.LAYER_GROUP, 0, parent_hints=['zone', 'soil'], 
+            in_tree=True
         ), 
         search_constraint=SC.Constraints.DOWNSTREAM_
     )

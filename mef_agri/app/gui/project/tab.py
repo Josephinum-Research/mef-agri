@@ -7,9 +7,10 @@ from shapely.geometry import Polygon
 
 from ..utils.widgets import BaseTab
 from ..conn.msgs import Messages
-from ....data.project import DB
+from ....data.project import DBSchema as DBS, DBQueries
 from ..project import ProjectDataGUI
 from ....utils.misc import search_file
+from ....utils.gpkg import SQLTable
 
 class _TEXT:
     BTN_SELPRJ = 'select project-directory'
@@ -161,14 +162,14 @@ class ProjectTab(BaseTab):
         if len(self.store.project_data.fields) > 0:
             fldInfo = Messages.SendFields()
             fldInfo.field_names = self.store.project_data.fields[
-                DB.TBL_FIELDS.COL_FIELDNAME
+                DBS.COLS.TF.FNAME
             ].values.tolist()
             coords = []
             f3857 = self.store.project_data.fields.to_crs(
                 epsg=3857, inplace=False
             )
             for fname in fldInfo.field_names:
-                gdf = f3857[f3857[DB.TBL_FIELDS.COL_FIELDNAME] == fname]
+                gdf = f3857[f3857[DBS.COLS.TF.FNAME] == fname]
                 coords.append(gdf.geometry.get_coordinates().values.tolist())
             fldInfo.coordinates = coords
             self.store.websocket_server.send_messages(fldInfo)
@@ -207,18 +208,17 @@ class ProjectTab(BaseTab):
         
         gdf = gpd.GeoDataFrame(
             data={
-                DB.TBL_FIELDS.COL_FIELDNAME: [msg.field_name],
-                DB.TBL_FIELDS.COL_GEOM: [Polygon(shell=msg.points[0])]
+                DBS.COLS.TF.FNAME: [msg.field_name],
+                SQLTable.GEOM_COL_NAME: [Polygon(shell=msg.points[0])]
             },
             crs=msg.epsg
         )
-        self.store.project_data.insert_from_gdf(DB.TBL_FIELDS.NAME, gdf)
+        dbs = DBS()
+        self.store.project_data.insert_from_gdf(dbs.table_fields.name, gdf)
 
     def _del_field(self, msg:Messages.GotDeleteField):
         if self.store.project_data is None:
             _ErrorDialogs.no_project_selected()
             return
-        
-        self.store.project_data.execute(
-            DB.TBL_FIELDS.DEL_BY_FIELDNAME.format(fld=msg.field_name)
-        )
+        dbq = DBQueries(self.store.project_data)
+        dbq.delfrom_fields_by_fname(msg.field_name)
