@@ -1,11 +1,11 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
-from .temperature.model_swat import Temperature_V2009
-from .water.model_swat import Water_CNM_V2009
-from .evapotranspiration.model_swat import Evapotranspiration_V2009
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
+from ...evapotranspiration import Evapotranspiration_SWAT_V2009
+from ...temperature import Temperature_SWAT_V2009
+from ...water import WaterCNM_SWAT_V2009
 
 
 ALBEDO_SNOW = 0.8  # fraction of radiation, value from [1] equ. 1:1.2.13
@@ -46,20 +46,26 @@ class Surface_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('biomass_aboveground', 'crop', U.kg_ha)
+    @Model.is_required(
+        'biomass_aboveground', U.kg_ha, model_hints=['crop'], 
+        unique=False, in_tree=False
+    )
     def biomass(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop'``
+        RQ
 
         :math:`c_{\textrm{bma},k}\ [\frac{kg}{ha}]`
 
         :return: aboveground biomass of crop 
         :rtype: Requirement
         """
-    @Model.is_required('albedo', 'zone.soil', U.frac)
+    @Model.is_required(
+        'albedo', U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def albedo_soil(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{alb},k}\ [\ ]`
 
@@ -67,8 +73,8 @@ class Surface_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_child_model(Temperature_V2009)
-    def temperature(self) -> Temperature_V2009:
+    @Model.is_child_model(Temperature_SWAT_V2009)
+    def temperature(self) -> Temperature_SWAT_V2009:
         """
         Child Model
 
@@ -76,8 +82,8 @@ class Surface_V2009(Model):
         :rtype: :class:`ssc_csm.models.soil.surface.temperature.model_swat.Temperature_V2009`
         """
 
-    @Model.is_child_model(Evapotranspiration_V2009)
-    def evapotranspiration(self) -> Evapotranspiration_V2009:
+    @Model.is_child_model(Evapotranspiration_SWAT_V2009)
+    def evapotranspiration(self) -> Evapotranspiration_SWAT_V2009:
         """
         Child Model
 
@@ -85,8 +91,8 @@ class Surface_V2009(Model):
         :rtype: Evapotranspiration_V2009
         """
 
-    @Model.is_child_model(Water_CNM_V2009)
-    def water(self) -> Water_CNM_V2009:
+    @Model.is_child_model(WaterCNM_SWAT_V2009)
+    def water(self) -> WaterCNM_SWAT_V2009:
         """
         Child Model
 
@@ -124,7 +130,7 @@ class Surface_V2009(Model):
 
         # TODO data source to determine snow cover
         if cpres:
-            self.soil_cover_index = np.exp(-5e-5 * self.biomass.value)
+            self.soil_cover_index = np.exp(-5e-5 * self.biomass.sum)
             self.albedo = ALBEDO_CROP * (1.0 - self.soil_cover_index) + (
                 self.albedo_soil.value * self.soil_cover_index)
         else:

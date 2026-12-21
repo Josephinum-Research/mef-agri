@@ -2,6 +2,7 @@ import functools
 from datetime import date
 import numpy as np
 
+from .requ import SearchNodeDef
 from ..evaluation.stats_utils import DISTRIBUTION_TYPE
 from ..utils.misc import get_decorated_methods
 
@@ -149,7 +150,6 @@ class Model(object):
         self._cs:list = []  # list containing method names which represent conditions
         self._cinit:bool = False  # flag which is checked in the is_condition-decorator
         self._cgrps:dict = {}  # dictionary containing grouped child models being of same type
-        self._cgixs:dict = {}
         self._ifmdl:str = None  # name of the module containing interface-class
         self._defmdl:str = None  # name of the module containing defaults
 
@@ -382,7 +382,18 @@ class Model(object):
         :func:`Model.is_child_model` decorator when providing a value for the 
         keyword ``group``.
 
-        :return: dictionary containing grouped child models (i.e. values are arrays containig the names of the child-models)
+        keys are the group names and values are dictionaries with following 
+        structure
+
+        * key ``'model'`` - array with names of the child-models belonging to the group
+        * key ``'ix'`` - array containing indexes of child-models
+        
+        The child-models are sorted according to ``group_pos`` passed to 
+        :func:`is_child_model`.
+        Child-model where ``group_pos`` has not been specified, get an index of 
+        ``None`` and are appended to the end of the ``'model'`` array.
+
+        :return: dictionary containing grouped child models
         :rtype: dict
         """
         return self._cgrps
@@ -549,12 +560,14 @@ class Model(object):
                 if group is None:
                     return
                 if not group in parent_obj._cgrps.keys():
-                    parent_obj._cgrps[group] = [func.__name__,]
-                    parent_obj._cgixs[group] = [group_pos,]
+                    parent_obj._cgrps[group] = {
+                        'models': [func.__name__,],
+                        'ix': [group_pos,]
+                    }
                     return
 
-                cgrp:list = parent_obj._cgrps[group]
-                cgix:list = parent_obj._cgixs[group]
+                cgrp:list = parent_obj._cgrps[group]['models']
+                cgix:list = parent_obj._cgixs[group]['ix']
                 if group_pos is None:
                     cgrp.append(func.__name__)
                     cgix.append(group_pos)
@@ -564,8 +577,8 @@ class Model(object):
                             cgrp = cgrp[:ix] + [func.__name__,] + cgrp[ix:]
                             cgix = cgix[:ix] + [group_pos,] + cgix[ix:]
                             break
-                parent_obj._cgrps[group] = cgrp
-                parent_obj._cgixs[group] = cgix
+                parent_obj._cgrps[group]['models'] = cgrp
+                parent_obj._cgixs[group]['ix'] = cgix
             return wrapper        
         return decorator_is_child_model
 
@@ -575,12 +588,8 @@ class Model(object):
             unit:str, 
             model_ids:str|list[str]|None=None, 
             model_hints:str|list[str]|None=None,
-            model_constraint:int|None=None,
-            model_group:str|None=None,
-            group_pos:str|None=None,
-            parent_id:str|None=None,
-            parent_hints:str|list[str]|None=None,
-            parent_constraint:int|None=None,
+            search_constraint:int|None=None,
+            search_node_def:SearchNodeDef|None=None,
             unique:bool=True,
             in_tree:bool=True
         ):
@@ -602,18 +611,10 @@ class Model(object):
         :type model_ids: str | list[str] | None, optional
         :param model_hints: hints to find the model which contains the desired quantity, defaults to None
         :type model_hints: str | list[str] | None, optional
-        :param model_constraint: constraint to narrow down search are in model-tree to find the model which contains the desired quantity, defaults to None
-        :type model_constraint: int | None, optional
-        :param model_group: name of the group which the model containing desired quantity belongs to, defaults to None
-        :type model_group: str | None, optional
-        :param group_pos: position/index in ``model_group``, defaults to None
-        :type group_pos: int | None, optional
-        :param parent_id: model-id of the parent which contains ``model_group``, defaults to None
-        :type parent_id: str | None, optional
-        :param parent_hints: hints to find parent which should contain ``model_group``, defaults to None
-        :type parent_hints: str | list[str] | None, optional
-        :param parent_constraint: constraint to narrow down search area in model-tree to find parent containing ``model_group``, defaults to None
-        :type parent_constraint: int | None, optional
+        :param search_constraint: constraint to narrow down search are in model-tree to find the model which contains the desired quantity, defaults to None
+        :type search_constraint: int | None, optional
+        :param search_node_def: define the search node which is used as starting point if ``search_constraint`` should be applied, if ``None``, the requesting model will be used for that
+        :type search_node_def: SearchNodeDef | None, optional
         :param unique: flag to indicate if a unique model containing ``qname`` is required, defaults to False
         :type unique: bool, optional
         :param in_tree: flag to indicate that corresponding model should only be searched in the same model-tree, defaults to True
@@ -625,12 +626,15 @@ class Model(object):
                 from .requ import Requirement
                 obj._requ.append(func.__name__)
                 rq = Requirement(
-                    qname, unit, obj, unique=unique,
-                    model_ids=model_ids, model_hints=model_hints,
-                    model_constraint=model_constraint, model_group=model_group,
-                    group_pos=group_pos, parent_id=parent_id, 
-                    parent_hints=parent_hints, 
-                    parent_constraint=parent_constraint
+                    qname, 
+                    unit, 
+                    obj, 
+                    unique=unique,
+                    in_tree=in_tree,
+                    model_ids=model_ids, 
+                    model_hints=model_hints,
+                    search_constraint=search_constraint,
+                    search_node_def=search_node_def
                 )
                 setattr(obj, func.__name__, rq)
             return wrapper

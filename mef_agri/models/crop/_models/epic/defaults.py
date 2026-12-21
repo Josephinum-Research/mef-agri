@@ -2,17 +2,6 @@ from .....farming.crops import Crops
 from .....evaluation.stats_utils import DISTRIBUTIONS
 
 
-initial_states = {
-    'biomass': {
-        'value': 0.0,  # [t/ha]
-        'distr': {
-            'distr_id': DISTRIBUTIONS.GAMMA_1D,
-            'std': 0.05
-        }
-    }
-}
-
-
 default_parameters = {
     Crops.Maize.NAME: {
         'water_storage_max': {

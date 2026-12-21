@@ -1,8 +1,8 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement
 
 
 class Water_CNM_V2009(Model):
@@ -77,10 +77,13 @@ class Water_CNM_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('precipitation_sum', 'zone.atmosphere.weather', U.mm_m2xday)
+    @Model.is_required(
+        'precipitation_sum', U.mm_m2xday, 
+        model_hints=['zone', 'atmosphere', 'weather'], unique=True, in_tree=True
+    )
     def prec(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{prec},k}\ [\frac{mm}{day}]`
 
@@ -88,10 +91,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water_soil', 'zone.soil', U.mm)
+    @Model.is_required(
+        'water_soil', U.mm, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def sw(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-a},k}\ [mm]`
 
@@ -99,10 +105,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('curve_number', 'zone.soil', U.none)
+    @Model.is_required(
+        'curve_number', U.none, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def cn(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{cn},k}\ [\ ]`
 
@@ -110,10 +119,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('rooting_depth_max', 'zone.soil', U.mm)
+    @Model.is_required(
+        'rooting_depth_max', U.mm, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def rdm(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{rdm},0}\ [m]`
 
@@ -121,10 +133,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('wilting_point', 'zone.soil', U.frac)
+    @Model.is_required(
+        'wilting_point', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def wp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-wp},0}\ [\ ]`
 
@@ -132,10 +147,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('field_capacity', 'zone.soil', U.frac)
+    @Model.is_required(
+        'field_capacity', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def fc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-fc},0}\ [\ ]`
 
@@ -143,10 +161,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
     
-    @Model.is_required('porosity', 'zone.soil', U.frac)
+    @Model.is_required(
+        'porosity', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def por(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{por},0}\ [\ ]`
 
@@ -154,10 +175,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water_storage_max', 'crop', U.mm)
+    @Model.is_required(
+        'water_storage_max', U.mm, model_hints=['crop'], 
+        unique=False, in_tree=False
+    )
     def can_max(self) -> Requirement:
         r"""
-        RQ - from mode with id ``'crop'``
+        RQ
 
         :math:`c_{\textrm{W-csm},0}\ [mm]`
 
@@ -165,10 +189,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('lai', 'crop.leaves', U.none)
+    @Model.is_required(
+        'lai', U.none, model_hints=['crop', 'leaves'], 
+        unique=False, in_tree=False
+    )
     def lai(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.leaves'``
+        RQ
 
         :math:`c_{\textrm{lai},k}\ [\ ]`
 
@@ -176,10 +203,13 @@ class Water_CNM_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('lai_max', 'crop.leaves', U.none)
+    @Model.is_required(
+        'lai_max', U.none, model_hints=['crop', 'leaves'],
+        unique=False, in_tree=False
+    )
     def lai_max(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.leaves'``
+        RQ
 
         :math:`c_{\textrm{laimx},0}\ [\ ]`
 
@@ -221,7 +251,7 @@ class Water_CNM_V2009(Model):
         ########################################################################
         # canopy water storage - [R1]_ section 2:2.1
         if cp:
-            can_day = self.can_max.value * (self.lai.value / self.lai_max.value)
+            can_day = self.can_max.mean * (self.lai.mean / self.lai_max.mean)
             wctemp = self.water_canopy +  self.prec.value
             cwexc = wctemp > can_day
             self.water_canopy = np.where(cwexc, can_day, wctemp)

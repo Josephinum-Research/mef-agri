@@ -28,7 +28,9 @@ class CropV1(Model):
             model_name = 'crop'
         super().__init__(model_name=model_name)
         from .defaults import default_parameters
+        from .interfaces import Sowing2EPIC
         self.defaults_module = default_parameters.__module__
+        self.interface_module = Sowing2EPIC.__module__
         self._dlprv = None  # daylength difference
         self._zv:np.ndarray = None
 

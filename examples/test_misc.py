@@ -75,6 +75,13 @@ if __name__ == '__main__':
     test['a', 'b', 'c'] = Child()
     test['a', 'b', 'c'].var1 = 999
     print(test['a', 'b', 'c'].var1)
+
+
+    tdict = {'a': ['x', 'y', 'z'], 'b': [1, 2, 3]}
+    for a, b in zip(tdict['a'], tdict['b']):
+        print(a, b)
+
+
     #module = import_module(Model.__module__)
     #for cname, cont in module.__dict__.items():
     #    if isclass(cont):

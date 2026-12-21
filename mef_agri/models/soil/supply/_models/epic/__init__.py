@@ -1,9 +1,9 @@
 from copy import deepcopy
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
 class Supply(Model):
@@ -51,10 +51,13 @@ class Supply(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('water_use_distribution_factor', 'zone.soil', U.none)
+    @Model.is_required(
+        'water_use_distribution_factor', U.none, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def wudf(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-udf},0}\ [\ ]`
 
@@ -62,10 +65,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('rooting_depth_max', 'zone.soil', U.m)
+    @Model.is_required(
+        'rooting_depth_max', U.m, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def rdm(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{rdm},0}\ [m]`
 
@@ -73,10 +79,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('field_capacity', 'zone.soil', U.frac)
+    @Model.is_required(
+        'field_capacity', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def fc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-fc},0}\ [\ ]`
 
@@ -84,10 +93,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('wilting_point', 'zone.soil', U.frac)
+    @Model.is_required(
+        'wilting_point', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def wp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-wp},0}\ [\ ]`
 
@@ -95,10 +107,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water', 'crop.demand', U.mm_day)
+    @Model.is_required(
+        'water', U.mm_day, model_hints=['crop', 'demand'], 
+        unique=False, in_tree=False
+    )
     def water_demand(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.demand'``
+        RQ
 
         :math:`c_{\textrm{W-dem},k} ... [\frac{mm}{day}]`
 
@@ -106,10 +121,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_base', 'crop.development', U.degC)
+    @Model.is_required(
+        'temperature_base', U.degC, model_hints=['crop', 'development'], 
+        unique=False, in_tree=False
+    )
     def tb(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.development'``
+        RQ
 
         :math:`c_{\textrm{D-tb},0}\ [^\circ C]`
 
@@ -117,10 +135,13 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_opt', 'crop.development', U.degC)
+    @Model.is_required(
+        'temperature_opt', U.degC, model_hints=['crop', 'development'], 
+        unique=False, in_tree=False
+    )
     def to(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.development'``
+        RQ
 
         :math:`c_{\textrm{D-to},0}\ [^\circ C]`
 
@@ -128,18 +149,24 @@ class Supply(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass_rate', 'crop.roots', U.t_haxday)
+    @Model.is_required(
+        'biomass_rate', U.t_haxday, model_hints=['crop', 'roots'], 
+        unique=False, in_tree=False
+    )
     def drbm(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.roots'``
+        RQ
 
-        :math:`c_{\textrm{R-}\Delta\textrm{bm},k}\ [\frac{t}{ha\cdot day}]`
+        .:math:`c_{\textrm{R-}\Delta\textrm{bm},k}\ [\frac{t}{ha\cdot day}]`
 
         :return: daily increase of root biomass 
         :rtype: Requirement
         """
 
-    @Model.is_required('nitrogen', 'crop.demand', U.kg_haxday)
+    @Model.is_required(
+        'nitrogen', U.kg_haxday, model_hints=['crop', 'demand'], 
+        unique=False, in_tree=False
+    )
     def ndem(self) -> Requirement:
         r"""
         RQ - from model with id ``'crop.demand'``
@@ -217,7 +244,7 @@ class Supply(Model):
             return
 
         ldab, wusum = 0., self._zv.copy()
-        aux1 = self.water_demand.value / (1. - np.exp(-self.wudf.value))
+        aux1 = self.water_demand.sum / (1. - np.exp(-self.wudf.value))
         nusum = self._zv.copy()
         for layer in smdl.layers:
             ##### get layer quantities #########################################
@@ -240,7 +267,7 @@ class Supply(Model):
             # temperature stress affecting water use [R2]_ equ. 46 (soil layer
             # temperature instead of soil surface temperature)
             ts = np.sin(0.5 * np.pi * (
-                (slt - self.tb.value) / (self.to.value - self.tb.value)
+                (slt - self.tb.mean) / (self.to.mean - self.tb.mean)
             ))
             # potential water use
             e1 = np.exp(-self.wudf.value * (ld / self.rdm.value))
@@ -282,13 +309,13 @@ class Supply(Model):
         ##### another iteration for root biomass and nutrients #################
         # ensure that nitrogen uptake due to mass flow does not exceed the 
         # nitrogen demand of the crop
-        nusum = np.where(nusum > self.ndem.value, self.ndem.value, nusum)
+        nusum = np.where(nusum > self.ndem.sum, self.ndem.sum, nusum)
         # if mass flow uptake is very small, the adjusted uptake will be set 
         # to zero to avoid numerical instabilities
         # otherwise it will be increased to account for diffusion uptake and not
         # exceeding the crop demand
         with np.errstate(divide='ignore', invalid='ignore'):
-            fc = np.where(nusum >= 1e-6, self.ndem.value / nusum, 0.0)
+            fc = np.where(nusum >= 1e-6, self.ndem.sum / nusum, 0.0)
         
         nusum_a = self._zv.copy()
         for layer in smdl.layers:
@@ -303,7 +330,7 @@ class Supply(Model):
                 aux3 = self._zv.copy()
             else:
                 aux3 = lwu / wusum
-            ldrbm = self.drbm.value * aux3
+            ldrbm = self.drbm.sum * aux3
             lrbm = self.model_tree.get_quantity(
                 'biomass', layer.model_id, unit=U.t_ha
             )
@@ -321,7 +348,7 @@ class Supply(Model):
             lnu_a = np.where(lnu_a <= lna, lnu_a, lna)
             # additional check to avoid cases where supplied nitrate exceeds 
             # the crop demand
-            ctrl = self.ndem.value - nusum_a - lnu_a
+            ctrl = self.ndem.sum - nusum_a - lnu_a
             lnu_a = np.where(ctrl < 0.0, lnu_a + ctrl, lnu_a)
 
             nusum_a += lnu_a

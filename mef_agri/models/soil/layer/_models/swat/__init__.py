@@ -1,20 +1,20 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from .temperature.model_swat import Temperature_V2009
-from .water.model_swat import Water_V2009
-from .nutrients.model_swat import Nutrients_C_N_V2009
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from ...temperature import Temperature_SWAT_V2009
+from ...water import Water_SWAT_V2009
+from ...nutrients import NutrientsCN_SWAT_V2009
 
 
 class Layer_V2009(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-    @Model.is_quantity(Q.ROUT, U.m)
+    @Model.is_quantity(Q.DOUT, U.m)
     def thickness(self) -> float:
         r"""
-        MQ - Random output
+        MQ - Deterministic output
 
         :math:`s_{\textrm{lt},i,0}\ [m]`
 
@@ -22,10 +22,10 @@ class Layer_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_quantity(Q.ROUT, U.m)
+    @Model.is_quantity(Q.DOUT, U.m)
     def depth(self) -> float:
         r"""
-        MQ - Random Output
+        MQ - Deterministic Output
 
         :math:`s_{\textrm{ld},i,0}\ [m]`
 
@@ -33,10 +33,10 @@ class Layer_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_quantity(Q.ROUT, U.m)
+    @Model.is_quantity(Q.DOUT, U.m)
     def center_depth(self) -> float:
         r"""
-        MQ - Random Output
+        MQ - Deterministic Output
 
         :math:`s_{\textrm{lcd},i,0}\ [m]`
 
@@ -70,31 +70,31 @@ class Layer_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_child_model(Temperature_V2009)
-    def temperature(self) -> Temperature_V2009:
+    @Model.is_child_model(Temperature_SWAT_V2009)
+    def temperature(self) -> Temperature_SWAT_V2009:
         """
         Child Model
 
         :return: soil temperature model
-        :rtype: Temperature_V2009
+        :rtype: Temperature_SWAT_V2009
         """
 
-    @Model.is_child_model(Water_V2009)
-    def water(self) -> Water_V2009:
+    @Model.is_child_model(Water_SWAT_V2009)
+    def water(self) -> Water_SWAT_V2009:
         """
         Child Model
 
         :return: soil water model
-        :rtype: Water_V2009
+        :rtype: Water_SWAT_V2009
         """
 
-    @Model.is_child_model(Nutrients_C_N_V2009)
-    def nutrients(self) -> Nutrients_C_N_V2009:
+    @Model.is_child_model(NutrientsCN_SWAT_V2009)
+    def nutrients(self) -> NutrientsCN_SWAT_V2009:
         """
         Child Model
 
         :return: soil-layer nutrient model
-        :rtype: Nutrients_C_N_V2009
+        :rtype: NutrientsCN_SWAT_V2009
         """
 
     def initialize(self, epoch):

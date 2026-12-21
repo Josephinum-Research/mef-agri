@@ -1,0 +1,1 @@
+from ._models.jr import NMinFertilizationV1 as NMinFertilizationV1_JR

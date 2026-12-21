@@ -1,14 +1,16 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...requ import Requirement
+from .....base import Model, Quantities as Q
+from .....utils import Units as U
+from .....requ import Requirement
 
 
-class Harvest(Model):
+class HarvestV1(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._zv:np.ndarray = None
+        from .interfaces import Interface
+        self.interface_module = Interface.__module__
 
     @Model.is_quantity(Q.OBS, U.kg_ha)
     def cyield(self) -> np.ndarray:
@@ -49,22 +51,22 @@ class Harvest(Model):
         :rtype: Requirement
         """
 
-    def initialize(self, epoch=None):
+    def initialize(self, epoch):
         super().initialize(epoch)
         self._zv = np.zeros((self.model_tree.n_particles,))
 
-    def update(self, epoch=None):
+    def update(self, epoch):
         super().update(epoch)
 
-        if self.residues_removed is None:
+        if self.model_tree.get_obs_epoch('residues_removed') < epoch:
             return
         
         # crop residues from aboveground biomass
-        if self.residues_removed is None:
-            self.residues_removed = self._zv.copy()
         cr_abgr = (self.bma.sum - self.bmy.sum)
         cr_abgr *= (1. - self.residues_removed)
-        
+
+
+        # TODO update this with new things in model-tree and requirements
         # compute carbon amounts in soil layers from roots
         # crop residues from aboveground biomass are added to the first layer
         smdl = self.model_tree.get_model('zone.soil')

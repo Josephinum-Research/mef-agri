@@ -1,8 +1,9 @@
 import numpy as np
 
-from .....base import Model, Quantities as Q
-from .....utils import Units as U
-from .....requ import Requirement
+from .......base import Model, Quantities as Q
+from .......utils import Units as U
+from .......requ import Requirement
+from .......tree import SearchConstraint as SC
 
 
 class C_Corg_Cres_V2009(Model):
@@ -85,10 +86,13 @@ class C_Corg_Cres_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('nutrient_cycling_factor', '.__parent__', U.none)
+    @Model.is_required(
+        'nutrient_cycling_factor', U.none, unique=True, in_tree=True,
+        search_constraint=SC.Constraints.NEAREST_UP_
+    )
     def fnc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__'`` (parent nutrient model)
+        RQ
 
         :math:`s_{\textrm{ncf},i,k}\ [\ ]`
 
@@ -96,10 +100,13 @@ class C_Corg_Cres_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('bulk_density', 'zone.soil', U.g_cm3)
+    @Model.is_required(
+        'bulk_density', U.g_cm3, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def sbd(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{bd},0}\ [\frac{g}{cm^3}]`
 
@@ -107,10 +114,13 @@ class C_Corg_Cres_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('clay_content', 'zone.soil', U.frac)
+    @Model.is_required(
+        'clay_content', U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def scl(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{clay},0}\ [\ ]`
 
@@ -118,10 +128,14 @@ class C_Corg_Cres_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('thickness', '.__parent__.__parent__', U.m)
+    @Model.is_required(
+        'thickness', U.m, unique=True, in_tree=True, 
+        model_hints=['soil', 'layer'], 
+        search_constraint=SC.Constraints.NEAREST_UP_
+    )
     def lt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.__parent__'`` (parent layer)
+        RQ
 
         :math:`s_{\textrm{lt},i,0}\ [m]`
 
@@ -129,10 +143,13 @@ class C_Corg_Cres_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('decomposition_res_opt', 'zone.soil', U.per_day)
+    @Model.is_required(
+        'decomposition_res_opt', U.per_day, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def dC_res_opt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{C-rdo},0}\ [\frac{1}{day}]`
 
@@ -140,10 +157,13 @@ class C_Corg_Cres_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('mineralization_opt', 'zone.soil', U.per_day)
+    @Model.is_required(
+        'mineralization_opt', U.per_day, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def min_opt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{C-omo},0}\ [\frac{1}{day}]`
 

@@ -754,7 +754,7 @@ class ModelTree(object):
     def get_qinfos(self, qname:str, model_id:str) -> dict:
         """
         Get information about a model-quantity (see arguments of 
-        :func:`ssc_csm.models.base.Model.is_quantity`)
+        :func:`mef_agri.models.base.Model.is_quantity`)
 
         :param qname: name of the model-quantity
         :type qname: str

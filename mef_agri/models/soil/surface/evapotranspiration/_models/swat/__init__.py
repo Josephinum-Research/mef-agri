@@ -1,8 +1,9 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement
+from ......tree import SearchConstraint
 
 
 class Evapotranspiration_V2009(Model):
@@ -87,10 +88,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('latent_heat', 'zone.atmosphere.weather', U.MJ_kg)
+    @Model.is_required(
+        'latent_heat', U.MJ_kg, model_hints=['atmosphere', 'weather'],
+        unique=True
+    )
     def lh(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{lhv},k}\ [\frac{MJ}{kg}]`
 
@@ -98,10 +102,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('slope_vpr_sat', 'zone.atmosphere.weather', U.kPa_degC)
+    @Model.is_required(
+        'slope_vpr_sat', U.kPa_degC, model_hints=['atmosphere', 'weather'],
+        unique=True
+    )
     def slp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{ssvpc}}\ [\frac{kPa}{^\circ C}]`
 
@@ -109,10 +116,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('psychrometric_const', 'zone.atmosphere.weather', U.kPa_degC)
+    @Model.is_required(
+        'psychrometric_const', U.kPa_degC, 
+        model_hints=['atmosphere', 'weather'], unique=True
+    )
     def psyc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{psyc},k}\ [\frac{kPa}{^\circ C}]`
 
@@ -120,10 +130,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('vapor_pressure_sat', 'zone.atmosphere.weather', U.kPa)
+    @Model.is_required(
+        'vapor_pressure_sat', U.kPa, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def vpr_sat(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{vprs},k}\ [kPa]`
 
@@ -131,10 +144,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('vapor_pressure', 'zone.atmosphere.weather', U.kPa)
+    @Model.is_required(
+        'vapor_pressure', U.kPa, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def vpr(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{vpr},k}\ [kPa]`
 
@@ -142,10 +158,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('height_hum_obs', 'zone.atmosphere.weather', U.cm)
+    @Model.is_required(
+        'height_hum_obs', U.cm, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def hh(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{h-hum}}\ [cm]`
 
@@ -153,10 +172,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('height_wind_obs', 'zone.atmosphere.weather', U.cm)
+    @Model.is_required(
+        'height_wind_obs', U.cm, model_hints=['atmosphere', 'weather'],
+        unique=True
+    )
     def hw(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{h-wnd}}\ [cm]`
 
@@ -164,10 +186,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('wind_speed_mean', 'zone.atmosphere.weather', U.m_s)
+    @Model.is_required(
+        'wind_speed_mean', U.m_s, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def ws(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{wsp},k}\ [\frac{m}{s}]`
 
@@ -175,10 +200,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('radiation_sum', 'zone.atmosphere.weather', U.Wh_m2)
+    @Model.is_required(
+        'radiation_sum', U.Wh_m2, model_hints=['atmosphere', 'weather'],
+        unique=True
+    )
     def rad(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{rad},k}\ [\frac{Wh}{m^2}]`
 
@@ -186,10 +214,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_mean', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_mean', U.degC, model_hints=['atmosphere', 'weather'],
+        unique=True
+    )
     def temp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{temp},k}\ [^\circ C]`
 
@@ -197,10 +228,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('net_radiation', 'zone.atmosphere.radiation', U.MJ_m2xday)
+    @Model.is_required(
+        'net_radiation', U.MJ_m2xday, model_hints=['atmosphere', 'radiation'],
+        unique=True
+    )
     def nrad(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.radiation'``
+        RQ
 
         :math:`a_{\textrm{nrad},k}\ [\frac{MJ}{m^2\cdot day}]`
 
@@ -208,10 +242,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('soil_cover_index', 'zone.soil.surface', U.none)
+    @Model.is_required(
+        'soil_cover_index', U.none, model_hints=['soil', 'surface'], 
+        unique=True, model_constraint=SearchConstraint.Constraints.NEAREST_UP_
+    )
     def sci(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface'``
+        RQ
 
         :math:`s_{\textrm{sci},s,k}\ [\ ]`
 
@@ -219,10 +256,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('water_canopy', 'zone.soil.surface.water', U.mm)
+    @Model.is_required(
+        'water_canopy', U.mm, model_hints=['soil', 'surface', 'water'],
+        unique=True
+    )
     def cw(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface.water'``
+        RQ
 
         :math:`s_{\textrm{W-c},k}\ [mm]`
 
@@ -230,10 +270,12 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('height', 'crop', U.cm)
+    @Model.is_required(
+        'height', U.cm, model_hints=['crop'], unique=False, in_tree=False
+    )
     def hc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop'``
+        RQ
 
         :math:`c_{\textrm{h},k}\ [cm]`
 
@@ -241,10 +283,13 @@ class Evapotranspiration_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('lai', 'crop.leaves', U.none)
+    @Model.is_required(
+        'lai', U.none, model_hints=['crop', 'leaves'], 
+        unique=False, in_tree=False
+    )
     def lai(self) -> Requirement:
         r"""
-        RQ - from model with id ``'crop.leaves'``
+        RQ
 
         :math:`c_{\textrm{lai},k}\ [\ ]`
 
@@ -306,9 +351,9 @@ class Evapotranspiration_V2009(Model):
         if cp:
             # roughness length for momentum transfer [cm] - [R1]_ equ. 2:2.2.4 + 2:2.2.5
             zom = np.where(
-                self.hc.value <= 200.0, 
-                0.123 * self.hc.value,
-                0.058 * np.power(self.hc.value, 1.19)
+                self.hc.mean <= 200.0, 
+                0.123 * self.hc.mean,
+                0.058 * np.power(self.hc.mean, 1.19)
             )
             if np.min(zom) < 1e-8:
                 self.resistance_air = 114. / self.ws.value
@@ -316,7 +361,7 @@ class Evapotranspiration_V2009(Model):
                 # roughness length of vapor transfer [cm] - [R1]_ equ. 2:2.2.6
                 zov = 0.1 * zom
                 # zero plane displacement of the wind profile [cm] - [R1]_ equ. 2:2.2.7
-                dwf = (2.0 / 3.0) * self.hc.value
+                dwf = (2.0 / 3.0) * self.hc.mean
                 # check ln-args of air layer
                 ln1 = (self.hw.value - dwf) / zom
                 ln2 = (self.hh.value - dwf) / zov
@@ -341,7 +386,7 @@ class Evapotranspiration_V2009(Model):
             # resistance. Then [R1]_ equ. 2:2.2.8 is used to compute r_c. Thus, also 
             # lai influences r_c (contrary to [R4]_)
             rs = 4. * (0.001094 + 8.87e-6 * apar - 2.29e-9 * apar * apar)  # stomatal resistance
-            denom = (0.5 * self.lai.value)
+            denom = (0.5 * self.lai.mean)
             denom = np.where(denom >= 1e-6, denom, 1e-6)
             self.resistance_crop = rs / denom
         else:

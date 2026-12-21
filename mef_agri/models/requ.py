@@ -1,11 +1,117 @@
 import numpy as np
 
-from .utils import PFunction, Units
+from .utils import PFunction
 
 
 class RequirementError(Exception):
     def __init__(self, *args):
         super().__init__(*args)
+
+
+class SearchNodeDef(object):
+    def __init__(self):
+        self._intree:bool = False
+        self._hints:list[str] = None
+        self._mgrp:str = None
+        self._igrp:int = None
+        self._pid:str = None
+        self._phints:list[str] = None
+
+    @property
+    def in_tree(self) -> bool:
+        return self._intree
+
+    @in_tree.setter
+    def in_tree(self, intree):
+        self._intree = intree
+
+    @property
+    def hints(self) -> list[str]:
+        return self._hints
+
+    @hints.setter
+    def hints(self, hints):
+        if isinstance(hints, str):
+            hints = [hints,]
+        self._hints = hints
+
+    @property
+    def model_group(self) -> str:
+        return self._mgrp
+
+    @model_group.setter
+    def model_group(self, mgrp):
+        self._mgrp = mgrp
+
+    @property
+    def pos_in_group(self) -> int:
+        return self._igrp
+
+    @pos_in_group.setter
+    def pos_in_group(self, igrp):
+        self._igrp = igrp
+
+    @property
+    def parent_id(self) -> str:
+        return self._pid
+
+    @parent_id.setter
+    def parent_id(self, pid):
+        self._pid = pid
+
+    @property
+    def parent_hints(self) -> list[str]:
+        return self._phints
+
+    @parent_hints.setter
+    def parent_hints(self, hints):
+        if isinstance(hints, str):
+            hints = [hints,]
+        self._phints = hints
+
+    def get_model_id(self, mtree) -> str:
+        if self.hints is not None:
+            candidates = mtree.find_model_ids_by_hints(
+                self.hints, exclude_connected_trees=self.in_tree
+            )
+            cix = candidates['score'] == candidates['score'].max()
+            if len(candidates[cix]) > 1:
+                msg = 'Cannot uniquely determine a starting node for a '
+                msg += 'search-constraint!'
+                raise ValueError(msg)
+            return candidates[cix].values[0]
+        else:
+            return mtree.find_model_id_in_group(
+                self.model_group, 
+                position_in_group=self.pos_in_group,
+                parent_id=self.parent_id,
+                parent_hints=self.parent_hints, 
+                exclude_connected_trees=self.in_tree
+            )
+
+    @classmethod
+    def in_group(
+        cls, model_group:str, pos_in_group:int, parent_id:str|None=None,
+        parent_hints:list[str]|str|None=None, in_tree:bool=False
+    ):
+        snd = cls()
+        cls.model_group = model_group
+        cls.pos_in_group = pos_in_group
+        if (parent_id is None) and (parent_hints is None):
+            msg = 'Either define `parent_id` or `parent_hints`, otherwise it '
+            msg += 'is not possible to determine the search node!'
+            raise ValueError(msg)
+        cls.parent_id = parent_id
+        cls.parent_hints = parent_hints
+        cls.in_tree = in_tree
+        return snd
+
+    @classmethod
+    def from_hints(cls, hints:list[str]|str, in_tree:bool=False):
+        snd = cls()
+        cls.hints = hints
+        cls.in_tree = in_tree
+        return snd
 
 
 class Requirement(object):
@@ -22,36 +128,53 @@ class Requirement(object):
     type :class:`mef_agri.models.utils.HPFunction`.
     In this case the provided value is passed to the ``__call__()`` method of 
     the HPFunction and the computed value is returned (``numpy.ndarray``).
+
+    The constructor accepts many quantities which will be used to determine 
+    appropriate model ids in :func:`check`.
+
+    * If ``model_ids`` are provided, a check will be performed if it is/they are available in the model tree - if yes, no further steps will be performed
+    * else, the other information will be used to find candidate models with :func:`mef_agri.models.tree.ModelTree.find_model_ids_by_quantity`
+
     """
     class GetMethods(object):
+        MEAN_ = 'mean'
+        MEDIAN_ = 'median'
+        SUM_ = 'sum'
+        MAX_ = 'max'
+        MIN_ = 'min'
+
         @property
         def MEAN(self) -> str:
-            return 'mean'
+            return self.MEAN_
 
         @property
         def MEDIAN(self) -> str:
-            return 'median'
+            return self.MEDIAN_
 
         @property
         def SUM(self) -> str:
-            return 'sum'
+            return self.SUM_
 
         @property
         def MAX(self) -> str:
-            return 'max'
+            return self.MAX_
 
         @property
         def MIN(self) -> str:
-            return 'min'
+            return self.MIN_
 
     class SetMethods(object):
+        SAME_ = 'same'
+        DISTRIBUTE_EQUAL_ = 'equal'
+        DISTRIBUTE_ = 'distribute'
+
         @property
         def SAME(self) -> str:
             """
             :return: set the same value to all models being represented by :class:`Requirement`
             :rtype: str
             """
-            return 'same'
+            return self.SAME_
 
         @property
         def DISTRIBUTE_EQUAL(self) -> str:
@@ -59,7 +182,7 @@ class Requirement(object):
             :return: divide provided value by the number of models being represented by :class:`Requirement`
             :rtype: str
             """
-            return 'equal'
+            return self.DISTRIBUTE_EQUAL_
 
         @property
         def DISTRIBUTE(self) -> str:
@@ -81,7 +204,7 @@ class Requirement(object):
             :return: distribute provided ``'value'`` according to ``'fractions'`` to models represented by :class:`Requirement`
             :rtype: str
             """
-            return 'distribute'
+            return self.DISTRIBUTE_
 
     def __init__(
             self, 
@@ -90,14 +213,10 @@ class Requirement(object):
             requ_model,
             model_ids:str|list[str]|None=None,
             model_hints:str|list[str]|None=None,
-            model_constraint:int|None=None,
-            model_group:str|None=None,
-            group_pos:int|None=None,
-            parent_id:str|None=None,
-            parent_hints:str|list[str]|None=None,
-            parent_constraint:int|None=None,
             unique:bool=False,
-            in_tree:bool=True
+            in_tree:bool=True,
+            search_constraint:int|None=None,
+            search_node_def:SearchNodeDef|None=None
         ):
         """
         :param qname: name of the quantity
@@ -110,18 +229,10 @@ class Requirement(object):
         :type model_ids: str | list[str] | None, optional
         :param model_hints: hints to find the model which contains the desired quantity, defaults to None
         :type model_hints: str | list[str] | None, optional
-        :param model_constraint: constraint to narrow down search are in model-tree to find the model which contains the desired quantity, defaults to None
-        :type model_constraint: int | None, optional
-        :param model_group: name of the group which the model containing desired quantity belongs to, defaults to None
-        :type model_group: str | None, optional
-        :param group_pos: position/index in ``model_group``, defaults to None
-        :type group_pos: int | None, optional
-        :param parent_id: model-id of the parent which contains ``model_group``, defaults to None
-        :type parent_id: str | None, optional
-        :param parent_hints: hints to find parent which should contain ``model_group``, defaults to None
-        :type parent_hints: str | list[str] | None, optional
-        :param parent_constraint: constraint to narrow down search area in model-tree to find parent containing ``model_group``, defaults to None
-        :type parent_constraint: int | None, optional
+        :param search_constraint: constraint to narrow down search are in model-tree to find the model which contains the desired quantity, defaults to None
+        :type search_constraint: int | None, optional
+        :param search_node_def: define the search node which is used as starting point if ``search_constraint`` should be applied, if ``None``, ``requ_model`` will be used for that
+        :type search_node_def: SearchNodeDef | None, optional
         :param unique: flag to indicate if a unique model containing ``qname`` is required, defaults to False
         :type unique: bool, optional
         :param in_tree: flag to indicate that corresponding model should only be searched in the same model-tree, defaults to True
@@ -141,22 +252,16 @@ class Requirement(object):
         if isinstance(model_hints, str):
             model_hints = [model_hints,]
         self._mh:list[str]|None = model_hints
-        self._mc:SearchConstraint|None = None
-        if model_constraint is not None:
-            self._mc = SearchConstraint()
-            self._mc.node = self._rmdl.model_id
-            self._mc.constraint = model_constraint
-        self._mg:str|None = model_group
-        self._mgi:int|None = group_pos
-        self._pid:str|None = parent_id
-        if isinstance(parent_hints, str):
-            parent_hints = [parent_hints,]
-        self._ph:list[str]|None = parent_hints
-        self._pc:SearchConstraint|None = None
-        if parent_constraint is not None:
-            self._pc = SearchConstraint()
-            self._pc.node = self._rmdl.model_id
-            self._pc.constraint = parent_constraint
+        self._sc:SearchConstraint|None = None
+        if search_constraint is not None:
+            self._sc = SearchConstraint()
+            self._sc.constraint = search_constraint
+            if search_node_def is None:
+                self._sc.node = self._rmdl.model_id
+            else:
+                self._sc.node = search_node_def.get_model_id(
+                    self._rmdl.model_tree
+                )
 
         self._mvgm:str = None
         self._mvsm:str = None
@@ -175,6 +280,8 @@ class Requirement(object):
     @property
     def get_method(self) -> str:
         """
+        settable
+
         :return: default method which is used when accessing :func:`value` and the requirement represents multiple quantities, defaults to ``'mean'``
         :rtype: str
         """
@@ -187,6 +294,8 @@ class Requirement(object):
     @property
     def set_method(self) -> str:
         """
+        settable
+
         :return: default method which is used when using :func:`value` as setter and the requirement represents multiple quantities, defaults to ``'mean'``
         :rtype: str
         """
@@ -265,32 +374,10 @@ class Requirement(object):
         try:
             mids = tree.find_model_ids_by_quantity(
                 self._qname, self._qunit, model_hints=self._mh, 
-                constraint=self._mc, exclude_connected_trees=self._intree
+                constraint=self._sc, exclude_connected_trees=self._intree
             )
         except Exception as exc:
             raise RequirementError(err_prefix + str(exc))
-
-        if self._mg is not None:
-            try:
-                gmids = tree.find_model_id_in_group(
-                    self._mg, self._mgi, parent_id=self._pid, 
-                    parent_hints=self._ph, parent_constraint=self._pc,
-                    exclude_connected_trees=self._intree
-                )
-            except Exception as exc:
-                raise RequirementError(err_prefix, str(exc))
-
-            check = [mid for mid in mids if mid in gmids]
-            if not check:
-                if self._unique:
-                    msg = err_prefix + 'Models found with '
-                    msg += '`ModelTree.find_model_id_in_group` do not match '
-                    msg += 'with models found with '
-                    msg += '`ModelTree.find_model_ids_by_quantity`!'
-                    raise RequirementError(msg)
-                else:
-                    newms = [mid for mid in gmids if not (mid in mids)]
-                    mids += newms
 
         if len(mids) == 0:
             msg = err_prefix = 'Could not find a model containing '

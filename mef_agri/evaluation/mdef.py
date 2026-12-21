@@ -137,6 +137,10 @@ class ModelTreeDefinition(object):
         """
         return self._iepoch
 
+    @property
+    def model_tree(self):
+        return self._mtree
+
     def _check_keys(self, keys:tuple[str, str, str]):
         if not keys[0] in self._mqs.keys():
             msg = f'`{keys[0]}` is not available as model-id in '

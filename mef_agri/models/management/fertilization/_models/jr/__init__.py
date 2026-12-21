@@ -1,13 +1,16 @@
 import numpy as np
 
-from ...base import Model, Quantities as Q
-from ...utils import Units as U
-from ...utils_soil import distribute_nutrient_amount
+from .....base import Model, Quantities as Q
+from .....utils_soil import distribute_nutrient_amount
+from .....utils import Units as U
 
-class Mineral_N_Fertilization(Model):
+
+class NMinFertilizationV1(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._frs:np.ndarray = None
+        from .interfaces import Interface
+        self.interface_module = Interface.__module__
 
     @Model.is_quantity(Q.OBS, U.kg_ha)
     def NO3_applied(self) -> np.ndarray:

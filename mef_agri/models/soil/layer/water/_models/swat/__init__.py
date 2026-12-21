@@ -1,8 +1,9 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement
+from ......tree import SearchConstraint as SC
 
 
 class Water_V2009(Model):
@@ -76,10 +77,13 @@ class Water_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('field_capacity', 'zone.soil', U.frac)
+    @Model.is_required(
+        'field_capacity', U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def fc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-fc},0}\ [\ ]`
 
@@ -87,10 +91,13 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('wilting_point', 'zone.soil', U.frac)
+    @Model.is_required(
+        'wilting_point', U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def wp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-wp},0}\ [\ ]`
 
@@ -98,10 +105,13 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('hydraulic_conductivity_sat', 'zone.soil', U.mm_day)
+    @Model.is_required(
+        'hydraulic_conductivity_sat', U.mm_day, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def hc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-hcs},0}\ [\frac{mm}{day}]`
 
@@ -109,10 +119,13 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('porosity', 'zone.soil', U.frac)
+    @Model.is_required(
+        'porosity', U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def por(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{por},0}\ [\ ]`
 
@@ -120,7 +133,11 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('thickness', '.__parent__', U.mm)
+    @Model.is_required(
+        'thickness', U.mm, model_hints=['soil', 'layer'], 
+        search_constraint=SC.Constraints.NEAREST_UP_, 
+        unique=True, in_tree=True
+    )
     def lt(self) -> Requirement:
         r"""
         RQ - from model with id ``'.__parent__'`` (parent layer)
@@ -131,10 +148,14 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('depth', '.__parent__', U.mm)
+    @Model.is_required(
+        'depth', U.mm, model_hints=['soil', 'layer'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def ld(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__'`` (parent layer)
+        RQ
 
         :math:`s_{\textrm{ld},i,0}\ [m]`
 
@@ -142,10 +163,13 @@ class Water_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('evaporation_pot', 'zone.soil.surface.evapotranspiration', U.mm_day)
+    @Model.is_required(
+        'evaporation_pot', U.mm_day, unique=True, in_tree=True,
+        model_hints=['soil', 'surface', 'evapotranspiration'],
+    )
     def evp_pot(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface.evapotranspiration'``
+        RQ
 
         :math:`s_{\textrm{W-ep},s,k}\ [\frac{mm}{day}]`
 

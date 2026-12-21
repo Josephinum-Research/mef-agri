@@ -1,8 +1,9 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement, SearchNodeDef
+from ......tree import SearchConstraint as SC
 
 
 class Temperature_V2009(Model):
@@ -43,10 +44,13 @@ class Temperature_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('temperature_mean', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_mean', U.degC, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def temp_mean(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{temp},k}\ [^\circ C]`
 
@@ -54,10 +58,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_min', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_min', U.degC, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def temp_min(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{tmin},k}\ [^\circ C]`
 
@@ -65,10 +72,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_max', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_max', U.degC, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def temp_max(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{tmax},k}\ [^\circ C]`
 
@@ -76,10 +86,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('radiation_sum', 'zone.atmosphere.weather', U.MJ_m2xday)
+    @Model.is_required(
+        'radiation_sum', U.MJ_m2xday, model_hints=['atmosphere', 'weather'], 
+        unique=True
+    )
     def radiation(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\textrm{rad},k}\ [\frac{MJ}{m^2\cdot day}]`
 
@@ -87,10 +100,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('albedo', 'zone.soil.surface', U.frac)
+    @Model.is_required(
+        'albedo', U.frac, model_hints=['soil', 'surface'], unique=True, 
+        model_constraint=SC.Constraints.NEAREST_UP_
+    )
     def albedo(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface'``
+        RQ
 
         :math:`s_{\textrm{alb},s,k}\ [\ ]` - [R1]_ (equ. 1:1.2.15)
 
@@ -98,25 +114,36 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('biomass_aboveground', 'crop', U.kg_ha)
-    def biomass(self) -> Requirement:
-        r"""
-        RQ - from model with id ``'crop'``
-
-        :math:`c_{\textrm{bma},k}\ [\frac{kg}{ha}]`
-
-        :return: aboveground biomass of crop 
-        :rtype: Requirement
-        """
-
-    @Model.is_required('temperature', 'zone.soil.layer01.temperature', U.degC)
+    @Model.is_required(
+        'temperature', 
+        U.degC, 
+        model_hints=['soil', 'layer', 'temperature'],
+        search_node_def=SearchNodeDef.in_group(
+            'layer', 0, parent_hints=['zone', 'soil'], in_tree=True
+        ), 
+        search_constraint=SC.Constraints.DOWNSTREAM_
+    )
     def temp_soil(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.layer01.temperature'``
+        RQ
 
         :math:`s_{\textrm{T-t},1,k}\ [^\circ C]`
 
         :return: temperatuer of first soil layer 
+        :rtype: Requirement
+        """
+
+    @Model.is_required(
+        'biomass_aboveground', U.kg_ha, model_hints=['crop'], unique=False,
+        in_tree=False
+    )
+    def biomass(self) -> Requirement:
+        r"""
+        RQ
+
+        :math:`c_{\textrm{bma},k}\ [\frac{kg}{ha}]`
+
+        :return: aboveground biomass of crop 
         :rtype: Requirement
         """
 
@@ -153,8 +180,8 @@ class Temperature_V2009(Model):
         if cp:
             # weighting factor - [R1]_ equ. 1:1.3.11
             # TODO snow cover not considered yet
-            wf = self.biomass.value / (self.biomass.value + np.exp(
-                7.563 - 1.297 * 1e-4 * self.biomass.value
+            wf = self.biomass.sum / (self.biomass.sum + np.exp(
+                7.563 - 1.297 * 1e-4 * self.biomass.sum
             ))
         else:
             wf = self._zv.copy()

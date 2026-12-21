@@ -1,12 +1,12 @@
 import numpy as np
 
-from ..base import Model, Quantities as Q
-from ..utils import Units as U
-from ..requ import Requirement
-from ..utils_soil import init_layer_dimensions
-from .layer.model_swat import Layer_V2009
-from .surface.model_swat import Surface_V2009
-from .supply.model_epic import Supply as Supply_EPIC
+from ... import SoilModel
+from ....base import Model, Quantities as Q
+from ....utils import Units as U
+from ....requ import Requirement
+from ...layer import Layer_SWAT_V2009
+from ...supply import Supply_EPIC
+from ...surface import Surface_SWAT_V2009
 
 
 class DEFAULT_VALUES:
@@ -107,6 +107,7 @@ def saturation_from_clay_content(clay_cont):
     return np.interp(clay_cont, DEFAULT_VALUES.CLAYVALS, DEFAULT_VALUES.SATVALS)
 
 
+# TODO
 class Soil_V2009(Model):
     r"""
     Herein, soil porosity and water content at saturation are assumed to be 

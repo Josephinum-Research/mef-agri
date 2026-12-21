@@ -1,10 +1,11 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
-from .nitrogen.model_swat import N_NO3_NH4_V2009, N_NO3_NH4_Norg_V2009
-from .carbon.model_swat import C_Corg_Cres_V2009
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement
+from ......tree import SearchConstraint as SC
+from ...nitrogen import Nmin_SWAT_V2009, NminNorg_SWAT_V2009
+from ...carbon import CarbonV1_SWAT_V2009
 
 
 class Nutrients_N_V2009(Model):
@@ -15,13 +16,13 @@ class Nutrients_N_V2009(Model):
     kwargs :math:`\rightarrow` :class:`mef_agri.models.base.Model`
 
     """
-    @Model.is_child_model(N_NO3_NH4_V2009)
-    def nitrogen(self) -> N_NO3_NH4_V2009:
+    @Model.is_child_model(Nmin_SWAT_V2009)
+    def nitrogen(self) -> Nmin_SWAT_V2009:
         """
         Child Model
 
         :return: nitrogen model which considers NO3, NH4 and nitrification
-        :rtype: N_NO3_NH4_V2009
+        :rtype: Nmin_SWAT_V2009
         """
 
     def initialize(self, epoch):
@@ -79,10 +80,14 @@ class Nutrients_C_N_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('temperature', '.__parent__.temperature', unit=U.degC)
+    @Model.is_required(
+        'temperature', unit=U.degC, model_hints=['soil', 'layer','temperature'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def ltemp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.temperature'`` (temperature model of parent soil layer)
+        RQ
 
         :math:`s_{\textrm{T-t},i,k}\ [^\circ C]`
 
@@ -90,10 +95,14 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('amount', '.__parent__.water', unit=U.mm)
+    @Model.is_required(
+        'amount', unit=U.mm, model_hints=['soil', 'layer', 'water'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def lwa(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.water'`` (water model of parent soil layer)
+        RQ
 
         :math:`s_{\textrm{W-a},i,k}\ [mm]`
 
@@ -101,10 +110,14 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('thickness', '.__parent__', unit=U.mm)
+    @Model.is_required(
+        'thickness', unit=U.mm, model_hints=['soil', 'layer'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def lt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__'`` (parent soil layer)
+        RQ
 
         :math:`s_{\textrm{lt},i,0}\ [mm]`
 
@@ -112,7 +125,10 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('field_capacity', 'zone.soil', unit=U.frac)
+    @Model.is_required(
+        'field_capacity', unit=U.frac, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def fc(self) -> Requirement:
         r"""
         RQ - from model with id ``'zone.soil'``
@@ -123,10 +139,13 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('bulk_density', 'zone.soil', unit=U.kg_m3)
+    @Model.is_required(
+        'bulk_density', unit=U.kg_m3, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def bd(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{bd},0}\ [\frac{g}{cm^3}]`
 
@@ -134,10 +153,14 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('NO3', '.nitrogen', unit=U.kg_ha)
+    @Model.is_required(
+        'NO3', unit=U.kg_ha, model_hints=['soil', 'layer', 'nitrogen'],
+        search_constraint=SC.Constraints.DOWNSTREAM_,
+        unique=True, in_tree=True
+    )
     def no3(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.nitrogen'`` (child nitrogen model)
+        RQ
 
         :math:`s_{\textrm{NO}_{3}^{-},i,k}\ [\frac{kg}{ha}]`
 
@@ -145,10 +168,14 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('NH4', '.nitrogen', unit=U.kg_ha)
+    @Model.is_required(
+        'NH4', unit=U.kg_ha, model_hints=['soil', 'layer', 'nitrogen'], 
+        search_constraint=SC.Constraints.DOWNSTREAM_,
+        unique=True, in_tree=True
+    )
     def nh4(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.nitrogen'`` (child nitrogen model)
+        RQ
 
         :math:`s_{\textrm{NH}_{4}^{+},i,k}\ [\frac{kg}{ha}]`
 
@@ -156,22 +183,22 @@ class Nutrients_C_N_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_child_model(N_NO3_NH4_Norg_V2009)
-    def nitrogen(self) -> N_NO3_NH4_Norg_V2009:
+    @Model.is_child_model(NminNorg_SWAT_V2009)
+    def nitrogen(self) -> NminNorg_SWAT_V2009:
         """
         Child Model
 
         :return: nitrogen model which considers NO3, NH4 and nitrification as well as organic N-pool, mineralization and residue decomposition
-        :rtype: N_NO3_NH4_Norg_V2009
+        :rtype: NminNorg_SWAT_V2009
         """
 
-    @Model.is_child_model(C_Corg_Cres_V2009)
-    def carbon(self) -> C_Corg_Cres_V2009:
+    @Model.is_child_model(CarbonV1_SWAT_V2009)
+    def carbon(self) -> CarbonV1_SWAT_V2009:
         """
         Child Model
 
         :return: carbon model containing C-pools for humus and crop residuals
-        :rtype: C_Corg_Cres_V2009
+        :rtype: CarbonV1_SWAT_V2009
         """
 
     def initialize(self, epoch):

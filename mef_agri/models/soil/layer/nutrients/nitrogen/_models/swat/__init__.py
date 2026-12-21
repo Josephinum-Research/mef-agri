@@ -1,8 +1,9 @@
 import numpy as np
 
-from .....base import Model, Quantities as Q
-from .....utils import Units as U
-from .....requ import Requirement
+from .......base import Model, Quantities as Q
+from .......utils import Units as U
+from .......requ import Requirement
+from .......tree import SearchConstraint as SC
 
 
 class N_NO3_NH4_V2009(Model):
@@ -73,10 +74,14 @@ class N_NO3_NH4_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('temperature', '.__parent__.__parent__.temperature', unit=U.degC)
+    @Model.is_required(
+        'temperature', U.degC, unique=True, in_tree=True,
+        model_hints=['soil', 'layer', 'temperature'],
+        search_constraint=SC.Constraints.NEAREST_UP_
+    )
     def ltemp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.__parent__.temperature'`` (temperature model of parent soil layer)
+        RQ
 
         :math:`s_{\textrm{T-t},i,k}\ [^\circ C]`
 
@@ -84,10 +89,14 @@ class N_NO3_NH4_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('amount', '.__parent__.__parent__.water', unit=U.mm)
+    @Model.is_required(
+        'amount', U.mm, model_hints=['soil', 'layer', 'water'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def lwa(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.__parent__.water'`` (water model of parent soil layer)
+        RQ
 
         :math:`s_{\textrm{W-a},i,k}\ [mm]`
 
@@ -95,10 +104,14 @@ class N_NO3_NH4_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('thickness', '.__parent__.__parent__', unit=U.mm)
+    @Model.is_required(
+        'thickness', U.mm, model_hints=['soil', 'layer'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def lt(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.__parent__'`` (parent soil layer)
+        RQ
 
         :math:`s_{\textrm{lt},i,0}\ [mm]`
 
@@ -106,10 +119,13 @@ class N_NO3_NH4_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('wilting_point', 'zone.soil', unit=U.frac)
+    @Model.is_required(
+        'wilting_point', unit=U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def wp(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-wp},0}\ [\ ]`
 
@@ -117,10 +133,13 @@ class N_NO3_NH4_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('field_capacity', 'zone.soil', unit=U.frac)
+    @Model.is_required(
+        'field_capacity', unit=U.frac, model_hints=['zone', 'soil'], 
+        unique=True, in_tree=True
+    )
     def fc(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{W-fc},0}\ [\ ]`
 
@@ -218,10 +237,14 @@ class N_NO3_NH4_Norg_V2009(N_NO3_NH4_V2009):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('humified_C_res', '.__parent__.carbon', U.kg_haxday)
+    @Model.is_required(
+        'humified_C_res', U.kg_haxday, model_hints=['soil', 'layer', 'carbon'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def chum_res(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.carbon'`` (carbon model from parent nutrient model)
+        RQ
 
         :math:`s_{\textrm{C-rdh},i,k}\ [\frac{kg}{ha\cdot day}]`
         
@@ -229,21 +252,29 @@ class N_NO3_NH4_Norg_V2009(N_NO3_NH4_V2009):
         :rtype: Requirement
         """
 
-    @Model.is_required('CN_org', '.__parent__', U.none)
+    @Model.is_required(
+            'CN_org', U.none, model_hints=['soil', 'layer', 'nutrients'],
+            search_constraint=SC.Constraints.NEAREST_UP_,
+            unique=True, in_tree=True
+        )
     def cnorg(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__'`` (parent nutrient model)
-        
+        RQ
+
         :math:`s_{\textrm{CN-o},i,k}\ [\ ]`
 
         :return: C/N ratio of organic matter in the soil layer 
         :rtype: Requirement
         """
 
-    @Model.is_required('mineralization', '.__parent__.carbon', U.per_day)
+    @Model.is_required(
+        'mineralization', U.per_day, model_hints=['soil', 'layer', 'carbon'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def fmin(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__.carbon'`` (carbon model from parent nutrient model)
+        RQ
 
         :math:`s_{\textrm{min},i,k}\ [\frac{1}{day}]`
 

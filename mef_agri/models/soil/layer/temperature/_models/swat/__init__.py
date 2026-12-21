@@ -1,8 +1,9 @@
 import numpy as np
 
-from ....base import Model, Quantities as Q
-from ....utils import Units as U
-from ....requ import Requirement
+from ......base import Model, Quantities as Q
+from ......utils import Units as U
+from ......requ import Requirement
+from ......tree import SearchConstraint as SC
 
 
 class Temperature_V2009(Model):
@@ -22,10 +23,13 @@ class Temperature_V2009(Model):
         :rtype: numpy.ndarray
         """
 
-    @Model.is_required('damping_depth', 'zone.soil', U.mm)
+    @Model.is_required(
+        'damping_depth', U.mm, model_hints=['zone', 'soil'],
+        unique=True, in_tree=True
+    )
     def damping_depth(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil'``
+        RQ
 
         :math:`s_{\textrm{T-dd},k}\ [mm]`
 
@@ -33,10 +37,14 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('center_depth', '.__parent__', U.mm)
+    @Model.is_required(
+        'center_depth', U.mm, model_hints=['soil', 'layer'],
+        search_constraint=SC.Constraints.NEAREST_UP_,
+        unique=True, in_tree=True
+    )
     def layer_depth_center(self) -> Requirement:
         r"""
-        RQ - from model with id ``'.__parent__'`` (parent soil layer model)
+        RQ
 
         :math:`s_{\textrm{lcd},i,0}\ [mm]`
 
@@ -44,10 +52,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature_mean_annual', 'zone.atmosphere.weather', U.degC)
+    @Model.is_required(
+        'temperature_mean_annual', U.degC, 
+        model_hints=['atmosphere', 'weather'], unique=True
+    )
     def temp_annual(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.atmosphere.weather'``
+        RQ
 
         :math:`a_{\bar{\textrm{t}}}\ [^\circ C]`
 
@@ -55,10 +66,13 @@ class Temperature_V2009(Model):
         :rtype: Requirement
         """
 
-    @Model.is_required('temperature', 'zone.soil.surface.temperature', U.degC)
+    @Model.is_required(
+        'temperature', U.degC, model_hints=['soil', 'surface', 'temperature'],
+        unique=True, in_tree=True
+    )
     def temp_surf(self) -> Requirement:
         r"""
-        RQ - from model with id ``'zone.soil.surface.temperature'``
+        RQ
 
         :math:`s_{\textrm{T-t},s,k}\ [^\circ C]`
 

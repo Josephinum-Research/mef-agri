@@ -14,7 +14,9 @@ class Roots(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         from .defaults import default_parameters
+        from .interfaces import Sowing2EPIC
         self.defaults_module = default_parameters.__module__
+        self.interface_module = Sowing2EPIC.__module__
 
     @Model.is_quantity(Q.STATE, U.t_ha)
     def biomass(self) -> np.ndarray:
@@ -151,7 +153,3 @@ class Roots(Model):
         self.depth = np.where(
             self.depth <= self.rdmax.value, self.depth, self.rdmax.value
         )
-
-    @Model.is_condition
-    def cond_biomass(self) -> None:
-        self.biomass = np.where(self.biomass >= 0., self.biomass, 0.0)
